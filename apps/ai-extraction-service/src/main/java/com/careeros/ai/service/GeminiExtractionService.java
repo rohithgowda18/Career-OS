@@ -354,7 +354,7 @@ public class GeminiExtractionService {
                 : Collections.emptyList();
 
         String apiKey = getApiKey();
-        if (apiKey != null && !apiKey.trim().isEmpty() && !jd.trim().isEmpty()) {
+        if (apiKey != null && !apiKey.trim().isEmpty()) {
             try {
                 return callGeminiForJobFit(company, role, jd, skills, apiKey);
             } catch (Exception e) {
@@ -378,12 +378,16 @@ public class GeminiExtractionService {
                     .append(", Level: ").append(s.getLevel()).append(")\n");
         }
 
+        String jobContext = (jd != null && !jd.trim().isEmpty())
+                ? jd
+                : "Evaluate candidate against typical industry technical requirements for a " + role + " role at " + company + ".";
+
         String prompt = "You are an expert ATS (Applicant Tracking System) and Technical Career Strategist.\n"
                 + "Evaluate the candidate's skills against the target company and job description.\n"
                 + "Target Company: " + company + "\n"
                 + "Target Role: " + role + "\n"
                 + "Candidate Skills:\n" + skillsList + "\n\n"
-                + "Job Description:\n" + jd + "\n\n"
+                + "Job Description / Context:\n" + jobContext + "\n\n"
                 + "Return ONLY a valid JSON object matching this schema exactly:\n"
                 + "{\n"
                 + "  \"matchScore\": (integer 0-100),\n"
@@ -448,7 +452,11 @@ public class GeminiExtractionService {
             }
         }
 
-        return objectMapper.readValue(extractedJson, JobFitResponse.class);
+        com.fasterxml.jackson.databind.JsonNode rootNode = objectMapper.readTree(extractedJson);
+        if (rootNode.isArray() && rootNode.size() > 0) {
+            return objectMapper.treeToValue(rootNode.get(0), JobFitResponse.class);
+        }
+        return objectMapper.treeToValue(rootNode, JobFitResponse.class);
     }
 
     private JobFitResponse generateHeuristicJobFit(
@@ -457,44 +465,84 @@ public class GeminiExtractionService {
             String jd,
             List<JobFitRequest.CandidateSkillDTO> candidateSkills) {
 
-        String lowerJd = (jd + " " + role).toLowerCase();
-        
+        String lowerRole = role != null ? role.toLowerCase() : "software engineer";
+        String lowerJd = (jd != null ? jd.toLowerCase() : "");
+        boolean hasJd = !lowerJd.trim().isEmpty();
+
         List<JobFitResponse.SkillMatchItem> matched = new ArrayList<>();
         List<JobFitResponse.SkillGapItem> missing = new ArrayList<>();
         List<String> weak = new ArrayList<>();
 
-        Set<String> candidateSkillNames = new HashSet<>();
-        for (JobFitRequest.CandidateSkillDTO cs : candidateSkills) {
-            String name = cs.getName();
-            candidateSkillNames.add(name.toLowerCase());
-            if (lowerJd.contains(name.toLowerCase())) {
-                String imp = (cs.getLevel() != null && cs.getLevel().equalsIgnoreCase("EXPERT")) ? "HIGH" : "MEDIUM";
-                matched.add(new JobFitResponse.SkillMatchItem(name, cs.getLevel(), imp));
-                if ("BEGINNER".equalsIgnoreCase(cs.getLevel())) {
-                    weak.add(name + " (currently Beginner, role typically expects Intermediate+)");
-                }
+        Map<String, String[]> expectedTechMap = new LinkedHashMap<>();
+
+        // Role-based core requirements
+        if (lowerRole.contains("frontend") || lowerRole.contains("ui") || lowerRole.contains("web")) {
+            expectedTechMap.put("React", new String[]{"FRONTEND", "Core component-driven user interface"});
+            expectedTechMap.put("TypeScript", new String[]{"LANGUAGES", "Static type verification"});
+            expectedTechMap.put("JavaScript", new String[]{"LANGUAGES", "Client runtime scripting"});
+            expectedTechMap.put("HTML/CSS", new String[]{"FRONTEND", "Responsive web styling"});
+            expectedTechMap.put("Tailwind", new String[]{"FRONTEND", "Modern utility CSS styling"});
+            expectedTechMap.put("Redux", new String[]{"FRONTEND", "Predictable global state management"});
+        } else if (lowerRole.contains("backend") || lowerRole.contains("server") || lowerRole.contains("api")) {
+            expectedTechMap.put("Java", new String[]{"LANGUAGES", "Enterprise backend development"});
+            expectedTechMap.put("Spring Boot", new String[]{"BACKEND", "REST API architecture and services"});
+            expectedTechMap.put("PostgreSQL", new String[]{"DATABASE", "Relational persistence and transactions"});
+            expectedTechMap.put("Redis", new String[]{"DATABASE", "In-memory caching and session store"});
+            expectedTechMap.put("Docker", new String[]{"DEVOPS", "Containerization"});
+            expectedTechMap.put("System Design", new String[]{"BACKEND", "Scalable architectural patterns"});
+        } else if (lowerRole.contains("data") || lowerRole.contains("ml") || lowerRole.contains("ai")) {
+            expectedTechMap.put("Python", new String[]{"LANGUAGES", "Data processing and modeling"});
+            expectedTechMap.put("SQL", new String[]{"DATABASE", "Analytical queries and aggregation"});
+            expectedTechMap.put("Pandas", new String[]{"TOOLS", "Data manipulation"});
+            expectedTechMap.put("Docker", new String[]{"DEVOPS", "Model containerization"});
+            expectedTechMap.put("Machine Learning", new String[]{"OTHER", "Algorithms and evaluations"});
+        } else if (lowerRole.contains("devops") || lowerRole.contains("cloud") || lowerRole.contains("sre")) {
+            expectedTechMap.put("Docker", new String[]{"DEVOPS", "Containerization"});
+            expectedTechMap.put("Kubernetes", new String[]{"DEVOPS", "Cluster orchestration"});
+            expectedTechMap.put("AWS", new String[]{"DEVOPS", "Cloud infrastructure"});
+            expectedTechMap.put("CI/CD", new String[]{"DEVOPS", "Automated deployment pipelines"});
+            expectedTechMap.put("Linux", new String[]{"TOOLS", "Shell and system administration"});
+        } else {
+            // General Software Engineer / SDE default stack
+            expectedTechMap.put("Java", new String[]{"LANGUAGES", "Core enterprise backend programming"});
+            expectedTechMap.put("Data Structures", new String[]{"BACKEND", "Algorithmic problem solving"});
+            expectedTechMap.put("Spring Boot", new String[]{"BACKEND", "Microservices framework & REST APIs"});
+            expectedTechMap.put("PostgreSQL", new String[]{"DATABASE", "Relational persistence and transactions"});
+            expectedTechMap.put("React", new String[]{"FRONTEND", "Single page UI development"});
+            expectedTechMap.put("Docker", new String[]{"DEVOPS", "Consistent deployment environments"});
+            expectedTechMap.put("System Design", new String[]{"BACKEND", "Scalability & fault tolerance architecture"});
+        }
+
+        // If JD mentions specific other tech, add them dynamically
+        String[] additionalTech = {"Kafka", "Kubernetes", "AWS", "GraphQL", "Node.js", "Python", "MongoDB", "C++", "Go"};
+        for (String tech : additionalTech) {
+            if (hasJd && lowerJd.contains(tech.toLowerCase())) {
+                expectedTechMap.put(tech, new String[]{"TOOLS", "Mentioned in job description"});
             }
         }
 
-        // Common industry tech terms and category classification
-        Map<String, String[]> commonTechMap = new LinkedHashMap<>();
-        commonTechMap.put("Docker", new String[]{"DEVOPS", "Containers for consistent deployments"});
-        commonTechMap.put("Kubernetes", new String[]{"DEVOPS", "Container orchestration & cloud scaling"});
-        commonTechMap.put("PostgreSQL", new String[]{"DATABASE", "Relational persistence and transactions"});
-        commonTechMap.put("Redis", new String[]{"DATABASE", "In-memory caching and session store"});
-        commonTechMap.put("Kafka", new String[]{"BACKEND", "Event-driven asynchronous streaming"});
-        commonTechMap.put("AWS", new String[]{"DEVOPS", "Cloud infrastructure & serverless services"});
-        commonTechMap.put("Java", new String[]{"LANGUAGES", "Core enterprise backend programming"});
-        commonTechMap.put("Spring Boot", new String[]{"BACKEND", "Microservices framework & REST APIs"});
-        commonTechMap.put("React", new String[]{"FRONTEND", "Component-driven single page UI"});
-        commonTechMap.put("TypeScript", new String[]{"LANGUAGES", "Type safety for fullstack engineering"});
-        commonTechMap.put("CI/CD", new String[]{"DEVOPS", "Automated test & delivery pipelines"});
-        commonTechMap.put("GraphQL", new String[]{"BACKEND", "Flexible API queries"});
-        commonTechMap.put("System Design", new String[]{"BACKEND", "Scalability & fault tolerance architecture"});
+        Set<String> candidateSkillNames = new HashSet<>();
+        for (JobFitRequest.CandidateSkillDTO cs : candidateSkills) {
+            if (cs.getName() != null) {
+                candidateSkillNames.add(cs.getName().trim().toLowerCase());
+            }
+        }
 
-        for (Map.Entry<String, String[]> entry : commonTechMap.entrySet()) {
+        for (Map.Entry<String, String[]> entry : expectedTechMap.entrySet()) {
             String tech = entry.getKey();
-            if (lowerJd.contains(tech.toLowerCase()) && !candidateSkillNames.contains(tech.toLowerCase())) {
+            boolean hasSkill = candidateSkillNames.contains(tech.toLowerCase());
+            if (!hasSkill) {
+                for (String cName : candidateSkillNames) {
+                    if (cName.contains(tech.toLowerCase()) || tech.toLowerCase().contains(cName)) {
+                        hasSkill = true;
+                        break;
+                    }
+                }
+            }
+
+            if (hasSkill) {
+                matched.add(new JobFitResponse.SkillMatchItem(tech, "INTERMEDIATE", "HIGH"));
+            } else {
                 missing.add(new JobFitResponse.SkillGapItem(
                         tech,
                         entry.getValue()[0],
@@ -505,11 +553,14 @@ public class GeminiExtractionService {
             }
         }
 
-        int totalFound = matched.size();
-        int totalMissing = missing.size();
-        int score = 70;
-        if (totalFound + totalMissing > 0) {
-            score = (int) Math.round(((double) totalFound / (totalFound + totalMissing)) * 100);
+        int totalExpected = matched.size() + missing.size();
+        int score = 45;
+        if (totalExpected > 0) {
+            double ratio = (double) matched.size() / totalExpected;
+            score = (int) Math.round(ratio * 100);
+            if (candidateSkills.size() > matched.size()) {
+                score = Math.min(95, score + 10);
+            }
             score = Math.max(25, Math.min(95, score));
         }
 
@@ -647,7 +698,11 @@ public class GeminiExtractionService {
             }
         }
 
-        return objectMapper.readValue(extractedJson, MockInterviewResponse.class);
+        com.fasterxml.jackson.databind.JsonNode rootNode = objectMapper.readTree(extractedJson);
+        if (rootNode.isArray() && rootNode.size() > 0) {
+            return objectMapper.treeToValue(rootNode.get(0), MockInterviewResponse.class);
+        }
+        return objectMapper.treeToValue(rootNode, MockInterviewResponse.class);
     }
 
     private MockInterviewResponse generateHeuristicMockInterview(
@@ -810,7 +865,11 @@ public class GeminiExtractionService {
             }
         }
 
-        return objectMapper.readValue(extractedJson, OutreachResponse.class);
+        com.fasterxml.jackson.databind.JsonNode rootNode = objectMapper.readTree(extractedJson);
+        if (rootNode.isArray() && rootNode.size() > 0) {
+            return objectMapper.treeToValue(rootNode.get(0), OutreachResponse.class);
+        }
+        return objectMapper.treeToValue(rootNode, OutreachResponse.class);
     }
 
     private OutreachResponse generateHeuristicOutreach(

@@ -47,7 +47,9 @@ public class AiExtractionService {
         String company = request.getCompanyName() != null ? request.getCompanyName() : "Target Company";
         String role = request.getRole() != null ? request.getRole() : "Target Role";
         String jd = request.getJobDescription() != null ? request.getJobDescription() : "";
-        String lowerJd = (jd + " " + role).toLowerCase();
+        String lowerRole = role.toLowerCase();
+        String lowerJd = (jd != null ? jd.toLowerCase() : "");
+        boolean hasJd = !lowerJd.trim().isEmpty();
 
         List<JobFitRequest.CandidateSkillDTO> candidateSkills = request.getCandidateSkills() != null
                 ? request.getCandidateSkills()

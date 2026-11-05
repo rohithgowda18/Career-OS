@@ -16,3 +16,4 @@ public class OutreachRequest {
     private String jobDescription;
     private List<String> candidateSkills;
 }
+

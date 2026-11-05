@@ -17,3 +17,4 @@ public class OutreachResponse {
     private String alumniReferralMessage;
     private List<String> personalizationTips;
 }
+
