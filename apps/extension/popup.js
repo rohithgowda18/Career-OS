@@ -45,15 +45,30 @@ document.addEventListener("DOMContentLoaded", () => {
       linkInput.value = activeTab.url || "";
 
       chrome.tabs.sendMessage(activeTab.id, { action: "EXTRACT_JOB_DETAILS" }, (response) => {
+        const titleFallback = (activeTab.title || "").replace(/^\(\d+\)\s*/, "").trim();
+
         if (chrome.runtime.lastError || !response) {
-          // If script wasn't injected yet, use document title as fallback
-          if (activeTab.title) {
-            roleInput.value = activeTab.title.split("-")[0].trim();
+          // If script wasn't injected yet, extract from tab title
+          const hireMatch = titleFallback.match(/^(.+?)\s+hiring\s+(.+?)(?:\s+in\s+(.+?))?\s*\|\s*LinkedIn/i);
+          if (hireMatch) {
+            companyInput.value = hireMatch[1].trim();
+            roleInput.value = hireMatch[2].trim();
+            if (hireMatch[3]) locInput.value = hireMatch[3].trim();
+          } else {
+            roleInput.value = titleFallback.split("-")[0].split("|")[0].trim();
           }
           return;
         }
 
-        if (response.companyName) companyInput.value = response.companyName;
+        if (response.companyName && response.companyName.toLowerCase() !== "linkedin") {
+          companyInput.value = response.companyName;
+        } else if (titleFallback) {
+          const hireMatch = titleFallback.match(/^(.+?)\s+hiring\s+(.+?)(?:\s+in\s+(.+?))?\s*\|\s*LinkedIn/i);
+          if (hireMatch) {
+            companyInput.value = hireMatch[1].trim();
+          }
+        }
+
         if (response.role) roleInput.value = response.role;
         if (response.location) locInput.value = response.location;
         if (response.applicationLink) linkInput.value = response.applicationLink;
