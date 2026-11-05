@@ -16,7 +16,8 @@ import {
   Copy,
   Check,
   Sparkles,
-  Brain
+  Brain,
+  Send
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PlacementsSkeleton } from "@/components/ui/ViewSkeletons";
@@ -24,6 +25,7 @@ import EditPlacementModal from "@/components/EditPlacementModal";
 import AddPlacementModal from "@/components/AddPlacementModal";
 import JobFitModal from "@/components/JobFitModal";
 import MockInterviewModal from "@/components/MockInterviewModal";
+import OutreachModal from "@/components/OutreachModal";
 import PlacementCard from "@/components/PlacementCard";
 import EmptyState from "@/components/ui/EmptyState";
 import { cn } from "@/lib/utils";
@@ -68,6 +70,8 @@ export default function PlacementTable({ page, setPage, pageSize, status, setSta
   const [jobFitPlacement, setJobFitPlacement] = useState<any>(null);
   const [showMockModal, setShowMockModal] = useState(false);
   const [mockPlacement, setMockPlacement] = useState<any>(null);
+  const [showOutreachModal, setShowOutreachModal] = useState(false);
+  const [outreachPlacement, setOutreachPlacement] = useState<any>(null);
   const [copiedUrlId, setCopiedUrlId] = useState<number | null>(null);
   const queryClient = useQueryClient();
 
@@ -79,6 +83,11 @@ export default function PlacementTable({ page, setPage, pageSize, status, setSta
   const handleMockInterview = (placement: any) => {
     setMockPlacement(placement);
     setShowMockModal(true);
+  };
+
+  const handleOutreach = (placement: any) => {
+    setOutreachPlacement(placement);
+    setShowOutreachModal(true);
   };
 
   const handleCopyUrl = (url: string, id: number) => {
@@ -208,6 +217,7 @@ export default function PlacementTable({ page, setPage, pageSize, status, setSta
                 onDelete={() => handleDelete(p.id, p.companyName)}
                 onAnalyzeFit={() => handleAnalyzeFit(p)}
                 onMockInterview={() => handleMockInterview(p)}
+                onOutreach={() => handleOutreach(p)}
               />
             ))}
           </div>
@@ -325,6 +335,15 @@ export default function PlacementTable({ page, setPage, pageSize, status, setSta
                           </Button>
                         </div>
                       )}
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => handleOutreach(p)}
+                        className="h-8 w-8 text-cyan-400 hover:text-cyan-300 hover:bg-cyan-500/10"
+                        title="AI Cold Outreach & Referral Pitch"
+                      >
+                        <Send className="w-3.5 h-3.5" />
+                      </Button>
                       <Button
                         variant="ghost"
                         size="icon"
@@ -446,6 +465,12 @@ export default function PlacementTable({ page, setPage, pageSize, status, setSta
         open={showMockModal}
         onOpenChange={setShowMockModal}
         placement={mockPlacement}
+      />
+
+      <OutreachModal
+        open={showOutreachModal}
+        onOpenChange={setShowOutreachModal}
+        placement={outreachPlacement}
       />
     </div>
   );

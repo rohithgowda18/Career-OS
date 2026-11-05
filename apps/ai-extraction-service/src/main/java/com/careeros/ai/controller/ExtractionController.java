@@ -6,6 +6,8 @@ import com.careeros.ai.dto.JobFitRequest;
 import com.careeros.ai.dto.JobFitResponse;
 import com.careeros.ai.dto.MockInterviewRequest;
 import com.careeros.ai.dto.MockInterviewResponse;
+import com.careeros.ai.dto.OutreachRequest;
+import com.careeros.ai.dto.OutreachResponse;
 import com.careeros.ai.dto.PlacementDTO;
 import com.careeros.ai.service.GeminiExtractionService;
 import jakarta.validation.Valid;
@@ -47,6 +49,13 @@ public class ExtractionController {
     public ResponseEntity<MockInterviewResponse> generateMockInterview(@Valid @RequestBody MockInterviewRequest request) {
         log.info("Request to generate mock interview for company: {}, role: {}", request.getCompanyName(), request.getRole());
         MockInterviewResponse response = geminiExtractionService.generateMockInterview(request);
+        return ResponseEntity.ok(response);
+    }
+
+    @PostMapping("/outreach")
+    public ResponseEntity<OutreachResponse> generateOutreach(@Valid @RequestBody OutreachRequest request) {
+        log.info("Request to generate cold outreach for company: {}, role: {}", request.getCompanyName(), request.getRole());
+        OutreachResponse response = geminiExtractionService.generateOutreachMessages(request);
         return ResponseEntity.ok(response);
     }
 }

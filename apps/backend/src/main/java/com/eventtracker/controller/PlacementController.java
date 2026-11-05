@@ -4,6 +4,8 @@ import com.eventtracker.dto.JobFitRequest;
 import com.eventtracker.dto.JobFitResponse;
 import com.eventtracker.dto.MockInterviewRequest;
 import com.eventtracker.dto.MockInterviewResponse;
+import com.eventtracker.dto.OutreachRequest;
+import com.eventtracker.dto.OutreachResponse;
 import com.eventtracker.dto.PlacementDTO;
 import com.eventtracker.entity.Placement;
 import com.eventtracker.entity.Skill;
@@ -114,6 +116,51 @@ public class PlacementController {
 
         MockInterviewRequest aiRequest = new MockInterviewRequest(companyName, role, roundType, jobDescription);
         MockInterviewResponse response = aiExtractionService.generateMockInterview(aiRequest);
+        return ResponseEntity.ok(response);
+    }
+
+    @PostMapping("/outreach")
+    @Operation(operationId = "generateColdOutreach", summary = "Generate high-converting LinkedIn InMail, Cold Email, and Alumni Referral templates")
+    public ResponseEntity<?> generateOutreach(@RequestBody Map<String, Object> request) {
+        Long userId = getCurrentUserId();
+        String companyName = (String) request.get("companyName");
+        String role = (String) request.get("role");
+        String recipientType = (String) request.get("recipientType");
+        String tone = (String) request.get("tone");
+        String jobDescription = (String) request.get("jobDescription");
+
+        Object pIdObj = request.get("placementId");
+        if (pIdObj != null && !pIdObj.toString().trim().isEmpty()) {
+            try {
+                Long placementId = Long.valueOf(pIdObj.toString());
+                Optional<Placement> placementOpt = placementService.findById(placementId, userId);
+                if (placementOpt.isPresent()) {
+                    Placement p = placementOpt.get();
+                    if (companyName == null || companyName.trim().isEmpty()) {
+                        companyName = p.getCompanyName();
+                    }
+                    if (role == null || role.trim().isEmpty()) {
+                        role = p.getRole();
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        }
+
+        if (companyName == null || companyName.trim().isEmpty()) {
+            companyName = "Target Company";
+        }
+        if (role == null || role.trim().isEmpty()) {
+            role = "Software Engineer";
+        }
+
+        List<Skill> userSkills = skillRepository.findByUserId(userId);
+        List<String> skillNames = userSkills.stream()
+                .map(Skill::getName)
+                .collect(Collectors.toList());
+
+        OutreachRequest aiRequest = new OutreachRequest(companyName, role, recipientType, tone, jobDescription, skillNames);
+        OutreachResponse response = aiExtractionService.generateOutreach(aiRequest);
         return ResponseEntity.ok(response);
     }
 

@@ -52,4 +52,12 @@ export const placementsApi = {
     roundType?: string;
     jobDescription?: string;
   }) => (await restClient.post('/api/placements/mock-interview', data)).data,
+  generateOutreach: async (data: {
+    placementId?: number | string;
+    companyName?: string;
+    role?: string;
+    recipientType?: string;
+    tone?: string;
+    jobDescription?: string;
+  }) => (await restClient.post('/api/placements/outreach', data)).data,
 };

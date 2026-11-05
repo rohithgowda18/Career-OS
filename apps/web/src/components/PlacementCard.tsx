@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils";
-import { Briefcase, MapPin, DollarSign, Globe, MoreVertical, Trash2, Edit2, Sparkles, Brain } from "lucide-react";
+import { Briefcase, MapPin, DollarSign, Globe, MoreVertical, Trash2, Edit2, Sparkles, Brain, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -14,6 +14,7 @@ interface PlacementCardProps {
   onDelete?: () => void;
   onAnalyzeFit?: () => void;
   onMockInterview?: () => void;
+  onOutreach?: () => void;
 }
 
 const STATUS_CLASSES: Record<string, string> = {
@@ -36,7 +37,7 @@ const STATUS_LABELS: Record<string, string> = {
   REJECTED: "Rejected",
 };
 
-export default function PlacementCard({ placement, onEdit, onDelete, onAnalyzeFit, onMockInterview }: PlacementCardProps) {
+export default function PlacementCard({ placement, onEdit, onDelete, onAnalyzeFit, onMockInterview, onOutreach }: PlacementCardProps) {
   return (
     <div 
       onClick={onEdit}
@@ -60,7 +61,7 @@ export default function PlacementCard({ placement, onEdit, onDelete, onAnalyzeFi
               {STATUS_LABELS[placement.status] || placement.status}
             </span>
 
-            {(onEdit || onDelete || onAnalyzeFit || onMockInterview) && (
+            {(onEdit || onDelete || onAnalyzeFit || onMockInterview || onOutreach) && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button
@@ -77,6 +78,17 @@ export default function PlacementCard({ placement, onEdit, onDelete, onAnalyzeFi
                   className="bg-bg-card border-border text-text-main shadow-lg"
                   onClick={(e) => e.stopPropagation()}
                 >
+                  {onOutreach && (
+                    <DropdownMenuItem
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onOutreach();
+                      }}
+                      className="hover:bg-bg-elevated cursor-pointer font-semibold text-xs py-2 px-3 text-cyan-400"
+                    >
+                      <Send className="w-3.5 h-3.5 mr-2 text-cyan-400" /> Cold Outreach Pitch
+                    </DropdownMenuItem>
+                  )}
                   {onMockInterview && (
                     <DropdownMenuItem
                       onClick={(e) => {

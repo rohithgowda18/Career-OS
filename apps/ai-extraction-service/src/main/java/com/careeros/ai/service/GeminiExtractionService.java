@@ -6,6 +6,8 @@ import com.careeros.ai.dto.JobFitRequest;
 import com.careeros.ai.dto.JobFitResponse;
 import com.careeros.ai.dto.MockInterviewRequest;
 import com.careeros.ai.dto.MockInterviewResponse;
+import com.careeros.ai.dto.OutreachRequest;
+import com.careeros.ai.dto.OutreachResponse;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
@@ -702,5 +704,160 @@ public class GeminiExtractionService {
         ));
 
         return new MockInterviewResponse(company, role, overview, questions);
+    }
+
+    public OutreachResponse generateOutreachMessages(OutreachRequest request) {
+        if (request == null) {
+            throw new IllegalArgumentException("Outreach request cannot be null.");
+        }
+        String company = (request.getCompanyName() != null && !request.getCompanyName().trim().isEmpty())
+                ? request.getCompanyName().trim()
+                : "Target Company";
+        String role = (request.getRole() != null && !request.getRole().trim().isEmpty())
+                ? request.getRole().trim()
+                : "Software Engineer";
+        String tone = (request.getTone() != null && !request.getTone().trim().isEmpty())
+                ? request.getTone().trim()
+                : "PROFESSIONAL";
+        String recipient = (request.getRecipientType() != null && !request.getRecipientType().trim().isEmpty())
+                ? request.getRecipientType().trim()
+                : "RECRUITER";
+        String jd = request.getJobDescription() != null ? request.getJobDescription() : "";
+        List<String> skills = request.getCandidateSkills() != null ? request.getCandidateSkills() : Collections.emptyList();
+
+        String apiKey = getApiKey();
+        if (apiKey != null && !apiKey.trim().isEmpty()) {
+            try {
+                return callGeminiForOutreach(company, role, recipient, tone, jd, skills, apiKey);
+            } catch (Exception e) {
+                log.warn("Gemini call for outreach generator failed, using heuristic engine: {}", e.getMessage());
+            }
+        }
+        return generateHeuristicOutreach(company, role, recipient, tone, jd, skills);
+    }
+
+    private OutreachResponse callGeminiForOutreach(
+            String company,
+            String role,
+            String recipient,
+            String tone,
+            String jd,
+            List<String> skills,
+            String apiKey) throws Exception {
+
+        String prompt = "You are an elite Tech Career Coach and Cold Outreach Specialist.\n"
+                + "Generate 3 high-converting cold outreach templates for a candidate reaching out for a " + role + " role at " + company + ".\n"
+                + "Recipient Type: " + recipient + "\n"
+                + "Tone: " + tone + "\n"
+                + "Candidate Key Skills: " + String.join(", ", skills) + "\n"
+                + "Job Context: " + jd + "\n\n"
+                + "Return ONLY a valid JSON object matching this schema:\n"
+                + "{\n"
+                + "  \"companyName\": \"" + company + "\",\n"
+                + "  \"role\": \"" + role + "\",\n"
+                + "  \"linkedinInmail\": \"Short, high-signal LinkedIn connection note or InMail strictly under 300 characters.\",\n"
+                + "  \"coldEmailSubject\": \"Catchy, high-open-rate subject line\",\n"
+                + "  \"coldEmailBody\": \"Concise 3-paragraph cold email with a strong hook, candidate's quantified technical impact, and a clear call-to-action.\",\n"
+                + "  \"alumniReferralMessage\": \"Warm, courteous message to an alumnus or peer engineer asking for guidance and a potential referral.\",\n"
+                + "  \"personalizationTips\": [\"3 quick tips for personalizing the message before hitting send\"]\n"
+                + "}\n"
+                + "Rules: Output ONLY raw JSON without markdown code blocks.";
+
+        HttpClient client = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(15))
+                .build();
+
+        Map<String, Object> textPart = Map.of("text", prompt);
+        Map<String, Object> parts = Map.of("parts", List.of(textPart));
+        Map<String, Object> generationConfig = Map.of("responseMimeType", "application/json");
+
+        Map<String, Object> requestBodyMap = new HashMap<>();
+        requestBodyMap.put("contents", List.of(parts));
+        requestBodyMap.put("generationConfig", generationConfig);
+
+        String requestBody = objectMapper.writeValueAsString(requestBodyMap);
+        String modelName = getModel();
+        String url = "https://generativelanguage.googleapis.com/v1beta/models/" + modelName + ":generateContent?key=" + apiKey;
+
+        HttpRequest httpRequest = HttpRequest.newBuilder()
+                .uri(URI.create(url))
+                .timeout(Duration.ofSeconds(30))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(requestBody))
+                .build();
+
+        HttpResponse<String> response = client.send(httpRequest, HttpResponse.BodyHandlers.ofString());
+        if (response.statusCode() != 200) {
+            throw new RuntimeException("Gemini API error code: " + response.statusCode());
+        }
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> responseMap = objectMapper.readValue(response.body(), Map.class);
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> candidates = (List<Map<String, Object>>) responseMap.get("candidates");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> contentMap = (Map<String, Object>) candidates.get(0).get("content");
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> resParts = (List<Map<String, Object>>) contentMap.get("parts");
+        String extractedJson = (String) resParts.get(0).get("text");
+
+        extractedJson = extractedJson.trim();
+        if (extractedJson.startsWith("```")) {
+            int firstLineEnd = extractedJson.indexOf('\n');
+            int lastBackticks = extractedJson.lastIndexOf("```");
+            if (firstLineEnd != -1 && lastBackticks != -1 && lastBackticks > firstLineEnd) {
+                extractedJson = extractedJson.substring(firstLineEnd + 1, lastBackticks).trim();
+            }
+        }
+
+        return objectMapper.readValue(extractedJson, OutreachResponse.class);
+    }
+
+    private OutreachResponse generateHeuristicOutreach(
+            String company,
+            String role,
+            String recipient,
+            String tone,
+            String jd,
+            List<String> skills) {
+
+        String topSkill = (!skills.isEmpty()) ? skills.get(0) : "distributed systems";
+        String secondarySkill = (skills.size() > 1) ? skills.get(1) : "cloud architecture";
+
+        String inmail = String.format(
+                "Hi there! Loved following %s's engineering work. I'm a software engineer specializing in %s and %s. Saw the %s opening and would love to connect!",
+                company, topSkill, secondarySkill, role
+        );
+        if (inmail.length() > 295) {
+            inmail = inmail.substring(0, 292) + "...";
+        }
+
+        String subject = String.format("%s Application & Inquiry — Software Engineer (%s / %s)", role, topSkill, secondarySkill);
+
+        String body = String.format(
+                "Hi [Hiring Manager / Team],\n\n"
+                + "I recently came across the %s position at %s and was immediately drawn to your team's work. With a strong background in %s, %s, and microservices architecture, I've engineered scalable systems that optimized latency and streamlined data pipelines.\n\n"
+                + "Having reviewed your technical requirements, I'm confident my experience with %s aligns closely with your team's technical goals for this quarter.\n\n"
+                + "I would welcome the opportunity to connect for 10 minutes to learn more about the team's roadmap. My resume and portfolio are attached.\n\n"
+                + "Best regards,\n[Your Name]\n[LinkedIn URL] | [GitHub URL]",
+                role, company, topSkill, secondarySkill, topSkill
+        );
+
+        String referral = String.format(
+                "Hey [Name],\n\n"
+                + "Hope you're doing well! I've been following your journey at %s and have always admired the engineering culture there. I'm currently preparing to apply for the %s role and noticed our shared background in %s.\n\n"
+                + "If you have a brief moment, would you be open to sharing a quick tip on the team's interview process or considering a referral? I've attached my resume and GitHub for your review.\n\n"
+                + "Really appreciate your time either way!\n\n"
+                + "Warm regards,\n[Your Name]",
+                company, role, topSkill
+        );
+
+        List<String> tips = List.of(
+                "Replace [Name] with the recipient's first name and reference a specific project or post they authored.",
+                "Send on Tuesday or Wednesday morning between 8:30 AM and 10:00 AM local time for peak reply rates.",
+                "Keep your follow-up message to 2 sentences if they do not reply within 4-5 business days."
+        );
+
+        return new OutreachResponse(company, role, inmail, subject, body, referral, tips);
     }
 }

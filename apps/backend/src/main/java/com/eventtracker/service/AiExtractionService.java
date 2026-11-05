@@ -7,6 +7,8 @@ import com.eventtracker.dto.JobFitRequest;
 import com.eventtracker.dto.JobFitResponse;
 import com.eventtracker.dto.MockInterviewRequest;
 import com.eventtracker.dto.MockInterviewResponse;
+import com.eventtracker.dto.OutreachRequest;
+import com.eventtracker.dto.OutreachResponse;
 import com.eventtracker.dto.PlacementDTO;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -186,5 +188,64 @@ public class AiExtractionService {
         ));
 
         return new MockInterviewResponse(company, role, overview, questions);
+    }
+
+    public OutreachResponse generateOutreach(OutreachRequest request) {
+        log.info("Generating cold outreach messages for company: {}, role: {}", request.getCompanyName(), request.getRole());
+        try {
+            return aiExtractionClient.generateOutreach(request);
+        } catch (Exception e) {
+            log.warn("Feign call to ai-extraction-service for outreach failed, using local fallback generator: {}", e.getMessage());
+            return generateLocalOutreachFallback(request);
+        }
+    }
+
+    private OutreachResponse generateLocalOutreachFallback(OutreachRequest request) {
+        String company = (request.getCompanyName() != null && !request.getCompanyName().trim().isEmpty())
+                ? request.getCompanyName().trim()
+                : "Target Company";
+        String role = (request.getRole() != null && !request.getRole().trim().isEmpty())
+                ? request.getRole().trim()
+                : "Software Engineer";
+
+        List<String> skills = request.getCandidateSkills() != null ? request.getCandidateSkills() : Collections.emptyList();
+        String topSkill = (!skills.isEmpty()) ? skills.get(0) : "distributed systems";
+        String secondarySkill = (skills.size() > 1) ? skills.get(1) : "cloud architecture";
+
+        String inmail = String.format(
+                "Hi there! Loved following %s's engineering work. I'm a software engineer specializing in %s and %s. Saw the %s opening and would love to connect!",
+                company, topSkill, secondarySkill, role
+        );
+        if (inmail.length() > 295) {
+            inmail = inmail.substring(0, 292) + "...";
+        }
+
+        String subject = String.format("%s Application & Inquiry — Software Engineer (%s / %s)", role, topSkill, secondarySkill);
+
+        String body = String.format(
+                "Hi [Hiring Manager / Team],\n\n"
+                + "I recently came across the %s position at %s and was immediately drawn to your team's work. With a strong background in %s, %s, and microservices architecture, I've engineered scalable systems that optimized latency and streamlined data pipelines.\n\n"
+                + "Having reviewed your technical requirements, I'm confident my experience with %s aligns closely with your team's technical goals for this quarter.\n\n"
+                + "I would welcome the opportunity to connect for 10 minutes to learn more about the team's roadmap. My resume and portfolio are attached.\n\n"
+                + "Best regards,\n[Your Name]\n[LinkedIn URL] | [GitHub URL]",
+                role, company, topSkill, secondarySkill, topSkill
+        );
+
+        String referral = String.format(
+                "Hey [Name],\n\n"
+                + "Hope you're doing well! I've been following your journey at %s and have always admired the engineering culture there. I'm currently preparing to apply for the %s role and noticed our shared background in %s.\n\n"
+                + "If you have a brief moment, would you be open to sharing a quick tip on the team's interview process or considering a referral? I've attached my resume and GitHub for your review.\n\n"
+                + "Really appreciate your time either way!\n\n"
+                + "Warm regards,\n[Your Name]",
+                company, role, topSkill
+        );
+
+        List<String> tips = List.of(
+                "Personalize [Name] with the recipient's first name and reference a recent tech article or release they published.",
+                "Send on Tuesday or Wednesday morning between 8:30 AM and 10:00 AM local time for peak reply rates.",
+                "Follow up politely with a brief 2-sentence note if they haven't replied after 4-5 business days."
+        );
+
+        return new OutreachResponse(company, role, inmail, subject, body, referral, tips);
     }
 }
