@@ -27,3 +27,4 @@ public class MockInterviewResponse {
         private String sampleAnswerSummary;
     }
 }
+

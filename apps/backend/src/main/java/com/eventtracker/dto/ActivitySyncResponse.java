@@ -16,3 +16,4 @@ public class ActivitySyncResponse {
     private List<String> completedTaskTitles;
     private String message;
 }
+

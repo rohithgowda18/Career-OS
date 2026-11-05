@@ -28,3 +28,4 @@ This extension captures job opportunities directly from LinkedIn, Greenhouse, Le
 Click **"Gateway & Token Settings"** in the popup to customize:
 - **Gateway URL**: Defaults to `http://localhost:8080`.
 - **JWT Auth Token**: Enter your Career OS login JWT token (found in `localStorage.token` after logging in to Career OS).
+

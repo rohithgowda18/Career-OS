@@ -37,3 +37,4 @@ public class JobFitResponse {
         private String whyNeeded;
     }
 }
+

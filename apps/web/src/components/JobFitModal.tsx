@@ -399,3 +399,4 @@ export default function JobFitModal({ open, onOpenChange, placement }: JobFitMod
     </Dialog>
   );
 }
+

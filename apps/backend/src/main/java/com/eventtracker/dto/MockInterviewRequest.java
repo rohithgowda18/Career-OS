@@ -13,3 +13,4 @@ public class MockInterviewRequest {
     private String roundType; // ALL, CODING, SYSTEM_DESIGN, BEHAVIORAL
     private String jobDescription;
 }
+
