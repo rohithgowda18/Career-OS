@@ -1,7 +1,13 @@
 package com.eventtracker.controller;
 
+import com.eventtracker.dto.JobFitRequest;
+import com.eventtracker.dto.JobFitResponse;
+import com.eventtracker.dto.MockInterviewRequest;
+import com.eventtracker.dto.MockInterviewResponse;
 import com.eventtracker.dto.PlacementDTO;
 import com.eventtracker.entity.Placement;
+import com.eventtracker.entity.Skill;
+import com.eventtracker.repository.SkillRepository;
 import com.eventtracker.service.PlacementService;
 import com.eventtracker.service.AiExtractionService;
 import com.eventtracker.security.UserPrincipal;
@@ -16,8 +22,10 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 @Slf4j
 @RestController
@@ -27,6 +35,87 @@ public class PlacementController {
     
     private final PlacementService placementService;
     private final AiExtractionService aiExtractionService;
+    private final SkillRepository skillRepository;
+
+    @PostMapping("/job-fit")
+    @Operation(operationId = "analyzeJobFit", summary = "Analyze candidate skills match against target placement or job description")
+    public ResponseEntity<?> analyzeJobFit(@RequestBody Map<String, Object> request) {
+        Long userId = getCurrentUserId();
+        
+        String companyName = (String) request.get("companyName");
+        String role = (String) request.get("role");
+        String jobDescription = (String) request.get("jobDescription");
+        
+        Object pIdObj = request.get("placementId");
+        if (pIdObj != null && !pIdObj.toString().trim().isEmpty()) {
+            try {
+                Long placementId = Long.valueOf(pIdObj.toString());
+                Optional<Placement> placementOpt = placementService.findById(placementId, userId);
+                if (placementOpt.isPresent()) {
+                    Placement p = placementOpt.get();
+                    if (companyName == null || companyName.trim().isEmpty()) {
+                        companyName = p.getCompanyName();
+                    }
+                    if (role == null || role.trim().isEmpty()) {
+                        role = p.getRole();
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        }
+
+        if (companyName == null || companyName.trim().isEmpty()) {
+            companyName = "Target Company";
+        }
+        if (role == null || role.trim().isEmpty()) {
+            role = "Software Engineer";
+        }
+
+        List<Skill> userSkills = skillRepository.findByUserId(userId);
+        List<JobFitRequest.CandidateSkillDTO> skillDTOs = userSkills.stream()
+                .map(s -> new JobFitRequest.CandidateSkillDTO(
+                        s.getName(),
+                        s.getCategory() != null ? s.getCategory().name() : "OTHER",
+                        s.getLevel() != null ? s.getLevel().name() : "INTERMEDIATE"
+                ))
+                .collect(Collectors.toList());
+
+        JobFitRequest aiRequest = new JobFitRequest(companyName, role, jobDescription, skillDTOs);
+        JobFitResponse response = aiExtractionService.analyzeJobFit(aiRequest);
+        return ResponseEntity.ok(response);
+    }
+
+    @PostMapping("/mock-interview")
+    @Operation(operationId = "generateMockInterview", summary = "Generate tailored technical and behavioral mock interview questions for this company and role")
+    public ResponseEntity<?> mockInterview(@RequestBody Map<String, Object> request) {
+        Long userId = getCurrentUserId();
+        String companyName = (String) request.get("companyName");
+        String role = (String) request.get("role");
+        String roundType = (String) request.get("roundType");
+        String jobDescription = (String) request.get("jobDescription");
+
+        Object pIdObj = request.get("placementId");
+        if (pIdObj != null && !pIdObj.toString().trim().isEmpty()) {
+            try {
+                Long placementId = Long.valueOf(pIdObj.toString());
+                Optional<Placement> placementOpt = placementService.findById(placementId, userId);
+                if (placementOpt.isPresent()) {
+                    Placement p = placementOpt.get();
+                    if (companyName == null || companyName.trim().isEmpty()) {
+                        companyName = p.getCompanyName();
+                    }
+                    if (role == null || role.trim().isEmpty()) {
+                        role = p.getRole();
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        }
+
+        MockInterviewRequest aiRequest = new MockInterviewRequest(companyName, role, roundType, jobDescription);
+        MockInterviewResponse response = aiExtractionService.generateMockInterview(aiRequest);
+        return ResponseEntity.ok(response);
+    }
 
     @PostMapping("/extract")
     @Operation(operationId = "extractPlacement", summary = "Extract placement details using AI")

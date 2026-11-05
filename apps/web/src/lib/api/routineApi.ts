@@ -29,4 +29,13 @@ export const routineApi = {
   delete: async (id: number) => 
     (await restClient.delete(`/api/routines/${id}`)).data,
   reports: async () => (await restClient.get<RoutineReportData>('/api/routines/reports')).data,
+  syncActivity: async (data: { githubUsername?: string; leetcodeUsername?: string }) => 
+    (await restClient.post<{
+      hasActivityToday: boolean;
+      githubEventsToday: number;
+      latestRepo: string;
+      leetcodeSolvedToday: number;
+      completedTaskTitles: string[];
+      message: string;
+    }>('/api/routines/sync-activity', data)).data,
 };

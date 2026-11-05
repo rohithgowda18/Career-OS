@@ -2,6 +2,10 @@ package com.careeros.ai.controller;
 
 import com.careeros.ai.dto.ApplicationDTO;
 import com.careeros.ai.dto.ExtractionRequest;
+import com.careeros.ai.dto.JobFitRequest;
+import com.careeros.ai.dto.JobFitResponse;
+import com.careeros.ai.dto.MockInterviewRequest;
+import com.careeros.ai.dto.MockInterviewResponse;
 import com.careeros.ai.dto.PlacementDTO;
 import com.careeros.ai.service.GeminiExtractionService;
 import jakarta.validation.Valid;
@@ -30,5 +34,19 @@ public class ExtractionController {
         log.info("Request to extract application details");
         ApplicationDTO dto = geminiExtractionService.extractApplicationDetails(request.getEmailContent());
         return ResponseEntity.ok(dto);
+    }
+
+    @PostMapping("/job-fit")
+    public ResponseEntity<JobFitResponse> analyzeJobFit(@Valid @RequestBody JobFitRequest request) {
+        log.info("Request to analyze job fit for company: {}, role: {}", request.getCompanyName(), request.getRole());
+        JobFitResponse response = geminiExtractionService.analyzeJobFit(request);
+        return ResponseEntity.ok(response);
+    }
+
+    @PostMapping("/mock-interview")
+    public ResponseEntity<MockInterviewResponse> generateMockInterview(@Valid @RequestBody MockInterviewRequest request) {
+        log.info("Request to generate mock interview for company: {}, role: {}", request.getCompanyName(), request.getRole());
+        MockInterviewResponse response = geminiExtractionService.generateMockInterview(request);
+        return ResponseEntity.ok(response);
     }
 }

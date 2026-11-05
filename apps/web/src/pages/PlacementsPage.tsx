@@ -5,17 +5,20 @@ import { Button } from "@/components/ui/button";
 import DashboardLayout from "@/components/DashboardLayout";
 import PlacementTable from "@/components/PlacementTable";
 import AddPlacementModal from "@/components/AddPlacementModal";
+import JobFitModal from "@/components/JobFitModal";
 import { PlacementsSkeleton } from "@/components/ui/ViewSkeletons";
 import { cn } from "@/lib/utils";
 import {
   Plus,
   Briefcase,
   Loader2,
-  TableProperties
+  TableProperties,
+  Sparkles
 } from "lucide-react";
 
 export default function PlacementsPage() {
   const [showAddModal, setShowAddModal] = useState(false);
+  const [showJobFitModal, setShowJobFitModal] = useState(false);
   const [page, setPage] = useState(0);
   const PAGE_SIZE = 10;
   const [status, setStatus] = useState<string>("ALL");
@@ -55,6 +58,14 @@ export default function PlacementsPage() {
           </div>
           
           <div className="flex items-center gap-2.5 self-end sm:self-auto">
+            <Button
+              variant="outline"
+              onClick={() => setShowJobFitModal(true)}
+              className="h-9 px-3.5 text-xs font-semibold gap-1.5 border-primary/30 text-primary hover:bg-primary/10"
+            >
+              <Sparkles className="w-4 h-4" />
+              ATS Job Fit Check
+            </Button>
             <Button
               onClick={() => setShowAddModal(true)}
               className="btn-primary h-9 px-4"
@@ -120,6 +131,9 @@ export default function PlacementsPage() {
 
         {/* Add Modal */}
         <AddPlacementModal open={showAddModal} onOpenChange={setShowAddModal} />
+
+        {/* ATS Job Fit Modal */}
+        <JobFitModal open={showJobFitModal} onOpenChange={setShowJobFitModal} />
       </div>
     </DashboardLayout>
   );

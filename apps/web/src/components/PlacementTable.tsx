@@ -14,12 +14,16 @@ import {
   DollarSign,
   Briefcase,
   Copy,
-  Check
+  Check,
+  Sparkles,
+  Brain
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PlacementsSkeleton } from "@/components/ui/ViewSkeletons";
 import EditPlacementModal from "@/components/EditPlacementModal";
 import AddPlacementModal from "@/components/AddPlacementModal";
+import JobFitModal from "@/components/JobFitModal";
+import MockInterviewModal from "@/components/MockInterviewModal";
 import PlacementCard from "@/components/PlacementCard";
 import EmptyState from "@/components/ui/EmptyState";
 import { cn } from "@/lib/utils";
@@ -60,8 +64,22 @@ export default function PlacementTable({ page, setPage, pageSize, status, setSta
   const [selectedPlacement, setSelectedPlacement] = useState<any>(null);
   const [showEditModal, setShowEditModal] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
+  const [showJobFitModal, setShowJobFitModal] = useState(false);
+  const [jobFitPlacement, setJobFitPlacement] = useState<any>(null);
+  const [showMockModal, setShowMockModal] = useState(false);
+  const [mockPlacement, setMockPlacement] = useState<any>(null);
   const [copiedUrlId, setCopiedUrlId] = useState<number | null>(null);
   const queryClient = useQueryClient();
+
+  const handleAnalyzeFit = (placement: any) => {
+    setJobFitPlacement(placement);
+    setShowJobFitModal(true);
+  };
+
+  const handleMockInterview = (placement: any) => {
+    setMockPlacement(placement);
+    setShowMockModal(true);
+  };
 
   const handleCopyUrl = (url: string, id: number) => {
     navigator.clipboard.writeText(url).then(() => {
@@ -188,6 +206,8 @@ export default function PlacementTable({ page, setPage, pageSize, status, setSta
                 placement={p}
                 onEdit={() => handleEdit(p)}
                 onDelete={() => handleDelete(p.id, p.companyName)}
+                onAnalyzeFit={() => handleAnalyzeFit(p)}
+                onMockInterview={() => handleMockInterview(p)}
               />
             ))}
           </div>
@@ -308,6 +328,24 @@ export default function PlacementTable({ page, setPage, pageSize, status, setSta
                       <Button
                         variant="ghost"
                         size="icon"
+                        onClick={() => handleMockInterview(p)}
+                        className="h-8 w-8 text-indigo-400 hover:text-indigo-300 hover:bg-indigo-500/10"
+                        title="AI Mock Interview & Prep Copilot"
+                      >
+                        <Brain className="w-3.5 h-3.5" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => handleAnalyzeFit(p)}
+                        className="h-8 w-8 text-primary hover:text-primary-hover hover:bg-primary/10"
+                        title="Analyze Job Fit & ATS Match"
+                      >
+                        <Sparkles className="w-3.5 h-3.5" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
                         onClick={() => handleEdit(p)}
                         className="h-8 w-8 text-text-dim hover:text-primary hover:bg-bg-elevated"
                       >
@@ -397,6 +435,18 @@ export default function PlacementTable({ page, setPage, pageSize, status, setSta
           initialData={selectedPlacement}
         />
       )}
+
+      <JobFitModal
+        open={showJobFitModal}
+        onOpenChange={setShowJobFitModal}
+        placement={jobFitPlacement}
+      />
+
+      <MockInterviewModal
+        open={showMockModal}
+        onOpenChange={setShowMockModal}
+        placement={mockPlacement}
+      />
     </div>
   );
 }

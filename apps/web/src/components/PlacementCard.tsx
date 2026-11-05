@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils";
-import { Briefcase, MapPin, DollarSign, Globe, MoreVertical, Trash2, Edit2 } from "lucide-react";
+import { Briefcase, MapPin, DollarSign, Globe, MoreVertical, Trash2, Edit2, Sparkles, Brain } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -12,6 +12,8 @@ interface PlacementCardProps {
   placement: any;
   onEdit?: () => void;
   onDelete?: () => void;
+  onAnalyzeFit?: () => void;
+  onMockInterview?: () => void;
 }
 
 const STATUS_CLASSES: Record<string, string> = {
@@ -34,7 +36,7 @@ const STATUS_LABELS: Record<string, string> = {
   REJECTED: "Rejected",
 };
 
-export default function PlacementCard({ placement, onEdit, onDelete }: PlacementCardProps) {
+export default function PlacementCard({ placement, onEdit, onDelete, onAnalyzeFit, onMockInterview }: PlacementCardProps) {
   return (
     <div 
       onClick={onEdit}
@@ -58,7 +60,7 @@ export default function PlacementCard({ placement, onEdit, onDelete }: Placement
               {STATUS_LABELS[placement.status] || placement.status}
             </span>
 
-            {(onEdit || onDelete) && (
+            {(onEdit || onDelete || onAnalyzeFit || onMockInterview) && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button
@@ -75,6 +77,28 @@ export default function PlacementCard({ placement, onEdit, onDelete }: Placement
                   className="bg-bg-card border-border text-text-main shadow-lg"
                   onClick={(e) => e.stopPropagation()}
                 >
+                  {onMockInterview && (
+                    <DropdownMenuItem
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onMockInterview();
+                      }}
+                      className="hover:bg-bg-elevated cursor-pointer font-semibold text-xs py-2 px-3 text-indigo-400"
+                    >
+                      <Brain className="w-3.5 h-3.5 mr-2 text-indigo-400" /> AI Mock Interview
+                    </DropdownMenuItem>
+                  )}
+                  {onAnalyzeFit && (
+                    <DropdownMenuItem
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onAnalyzeFit();
+                      }}
+                      className="hover:bg-bg-elevated cursor-pointer font-semibold text-xs py-2 px-3 text-primary"
+                    >
+                      <Sparkles className="w-3.5 h-3.5 mr-2 text-primary" /> ATS Job Fit
+                    </DropdownMenuItem>
+                  )}
                   {onEdit && (
                     <DropdownMenuItem
                       onClick={(e) => {
@@ -127,20 +151,35 @@ export default function PlacementCard({ placement, onEdit, onDelete }: Placement
       </div>
 
       {/* Footer / Links */}
-      {placement.applicationLink && (
-        <div className="mt-4 pt-3 border-t border-border/40 flex items-center justify-end text-[10px] text-text-muted font-semibold uppercase tracking-wider">
+      <div className="mt-4 pt-3 border-t border-border/40 flex items-center justify-between text-[10px] text-text-muted font-semibold uppercase tracking-wider">
+        {onAnalyzeFit ? (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onAnalyzeFit();
+            }}
+            className="inline-flex items-center gap-1 text-primary hover:text-primary-hover font-semibold transition-colors py-1 cursor-pointer"
+          >
+            <Sparkles className="w-3 h-3" />
+            <span>Analyze Fit</span>
+          </button>
+        ) : (
+          <div />
+        )}
+        {placement.applicationLink && (
           <a
             href={placement.applicationLink}
             target="_blank"
             rel="noopener noreferrer"
             onClick={e => e.stopPropagation()}
-            className="flex items-center gap-1 text-primary hover:text-primary-hover py-1"
+            className="flex items-center gap-1 text-text-muted hover:text-text-main py-1"
           >
             <Globe className="w-3.5 h-3.5" />
             <span>Apply</span>
           </a>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }

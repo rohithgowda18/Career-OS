@@ -1,0 +1,37 @@
+{
+  "manifest_version": 3,
+  "name": "Career OS — 1-Click Job Clipper & Copilot",
+  "version": "1.0.0",
+  "description": "Capture job applications directly from LinkedIn, Greenhouse, and Lever into your Career OS pipeline.",
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Career OS Clipper"
+  },
+  "permissions": [
+    "activeTab",
+    "storage",
+    "scripting"
+  ],
+  "host_permissions": [
+    "https://*.linkedin.com/*",
+    "https://*.greenhouse.io/*",
+    "https://jobs.lever.co/*",
+    "https://*.ashbyhq.com/*",
+    "https://*.workday.com/*",
+    "http://localhost:8080/*",
+    "http://127.0.0.1:8080/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*.linkedin.com/*",
+        "https://*.greenhouse.io/*",
+        "https://jobs.lever.co/*",
+        "https://*.ashbyhq.com/*",
+        "https://*.workday.com/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

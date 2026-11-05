@@ -39,4 +39,17 @@ export const placementsApi = {
   },
   getTrends: async () => (await restClient.get('/api/analytics/placements/trends')).data,
   extract: async (emailContent: string) => (await restClient.post('/api/placements/extract', { emailContent })).data,
+  analyzeJobFit: async (data: {
+    placementId?: number | string;
+    companyName?: string;
+    role?: string;
+    jobDescription?: string;
+  }) => (await restClient.post('/api/placements/job-fit', data)).data,
+  generateMockInterview: async (data: {
+    placementId?: number | string;
+    companyName?: string;
+    role?: string;
+    roundType?: string;
+    jobDescription?: string;
+  }) => (await restClient.post('/api/placements/mock-interview', data)).data,
 };

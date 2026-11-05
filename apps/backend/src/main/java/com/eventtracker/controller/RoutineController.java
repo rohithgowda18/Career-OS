@@ -1,5 +1,6 @@
 package com.eventtracker.controller;
 
+import com.eventtracker.dto.ActivitySyncResponse;
 import com.eventtracker.dto.RoutineDTO;
 import com.eventtracker.dto.RoutineReportDTO;
 import com.eventtracker.entity.RoutineTask;
@@ -80,5 +81,15 @@ public class RoutineController {
     public ResponseEntity<RoutineReportDTO> reports() {
         Long userId = getCurrentUserId();
         return ResponseEntity.ok(routineService.getReports(userId));
+    }
+
+    @PostMapping("/sync-activity")
+    @Operation(operationId = "syncExternalActivity", summary = "Verify public GitHub / developer coding activity to auto-complete habits and boost streaks")
+    public ResponseEntity<ActivitySyncResponse> syncActivity(@RequestBody Map<String, String> body) {
+        Long userId = getCurrentUserId();
+        String githubUsername = body.get("githubUsername");
+        String leetcodeUsername = body.get("leetcodeUsername");
+        ActivitySyncResponse response = routineService.syncExternalActivity(userId, githubUsername, leetcodeUsername);
+        return ResponseEntity.ok(response);
     }
 }

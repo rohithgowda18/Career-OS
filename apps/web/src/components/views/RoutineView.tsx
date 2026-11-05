@@ -17,7 +17,11 @@ import {
   Calendar,
   Flame,
   Award,
-  TrendingUp
+  TrendingUp,
+  Github,
+  Zap,
+  RefreshCw,
+  CheckCircle2
 } from "lucide-react";
 import { RoutineSkeleton } from "@/components/ui/ViewSkeletons";
 
@@ -36,11 +40,38 @@ export default function RoutineView() {
   const queryClient = useQueryClient();
   const [showAddModal, setShowAddModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
+  const [showSyncModal, setShowSyncModal] = useState(false);
   const [selectedTask, setSelectedTask] = useState<RoutineTaskData | null>(null);
 
   // Form states
   const [taskTitle, setTaskTitle] = useState("");
   const [editTitle, setEditTitle] = useState("");
+  const [githubUsername, setGithubUsername] = useState(() => localStorage.getItem("career_os_github_user") || "");
+  const [syncStatus, setSyncStatus] = useState<any>(null);
+
+  // Sync Mutation
+  const syncMutation = useMutation({
+    mutationFn: async (user?: string) => {
+      const handle = (user ?? githubUsername).trim();
+      if (!handle) throw new Error("Please enter your GitHub username");
+      localStorage.setItem("career_os_github_user", handle);
+      return await routineApi.syncActivity({ githubUsername: handle });
+    },
+    onSuccess: (data) => {
+      setSyncStatus(data);
+      queryClient.invalidateQueries({ queryKey: ["routines"] });
+      queryClient.invalidateQueries({ queryKey: ["routines", "reports"] });
+      if (data.hasActivityToday) {
+        toast.success(data.message);
+      } else {
+        toast.info(data.message);
+      }
+      setShowSyncModal(false);
+    },
+    onError: (err: any) => {
+      toast.error(err?.response?.data?.message || err?.message || "Failed to sync activity");
+    }
+  });
 
   // Fetch routines
   const { data: routines = [], isLoading: isLoadingRoutines } = useQuery({
@@ -153,13 +184,35 @@ export default function RoutineView() {
           </div>
         </div>
 
-        <Button
-          onClick={() => setShowAddModal(true)}
-          className="bg-primary hover:bg-primary-hover text-white font-semibold text-xs h-8.5 px-4 cursor-pointer self-end sm:self-auto"
-        >
-          <Plus className="w-3.5 h-3.5 mr-1" />
-          Add Task
-        </Button>
+        <div className="flex items-center gap-2 self-end sm:self-auto">
+          <Button
+            variant="outline"
+            onClick={() => {
+              if (githubUsername) {
+                syncMutation.mutate(githubUsername);
+              } else {
+                setShowSyncModal(true);
+              }
+            }}
+            disabled={syncMutation.isPending}
+            className="h-8.5 px-3 text-xs font-semibold gap-1.5 border-border hover:bg-bg-elevated cursor-pointer"
+          >
+            {syncMutation.isPending ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Github className="w-3.5 h-3.5 text-text-main" />
+            )}
+            <span>{githubUsername ? `Sync @${githubUsername}` : "Sync GitHub"}</span>
+          </Button>
+
+          <Button
+            onClick={() => setShowAddModal(true)}
+            className="bg-primary hover:bg-primary-hover text-white font-semibold text-xs h-8.5 px-4 cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5 mr-1" />
+            Add Task
+          </Button>
+        </div>
       </div>
 
       {isLoading ? (
@@ -168,6 +221,41 @@ export default function RoutineView() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Left Column: My Daily Routine */}
           <div className="lg:col-span-2 space-y-5">
+            {/* Developer Activity Radar Card */}
+            <div className="p-3.5 rounded-xl border border-border bg-gradient-to-r from-bg-card to-bg-elevated flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center justify-center shrink-0">
+                  <Zap className="w-4 h-4 text-emerald-500" />
+                </div>
+                <div className="space-y-0.5">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold text-text-main">
+                      Automated Streak Verification
+                    </span>
+                    {githubUsername && (
+                      <span className="text-[10px] px-1.5 py-0.5 rounded border border-border text-text-dim">
+                        @{githubUsername}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-text-muted">
+                    {syncStatus
+                      ? syncStatus.message
+                      : "Connect your GitHub to automatically verify daily coding habits and maintain your streak."}
+                  </p>
+                </div>
+              </div>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setShowSyncModal(true)}
+                className="h-7 text-[11px] font-semibold gap-1 shrink-0 cursor-pointer self-start sm:self-auto"
+              >
+                <RefreshCw className="w-3 h-3" />
+                {githubUsername ? "Configure / Change" : "Connect Handle"}
+              </Button>
+            </div>
+
             <div className="bg-bg-card border border-border rounded-xl p-5 space-y-4">
               <h3 className="text-xs font-bold uppercase tracking-wider text-text-dim">
                 My Daily Routine
@@ -434,6 +522,70 @@ export default function RoutineView() {
               >
                 {updateMutation.isPending && <Loader2 className="w-4 h-4 mr-1.5 animate-spin" />}
                 Save Changes
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* GitHub Sync Modal */}
+      <Dialog open={showSyncModal} onOpenChange={setShowSyncModal}>
+        <DialogContent className="max-w-md bg-bg-card border-border text-text-main p-0 overflow-y-auto max-h-[90vh] rounded-xl shadow-2xl">
+          <DialogHeader className="p-5 border-b border-border bg-bg-elevated/20">
+            <div className="flex items-center gap-2">
+              <div className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-500">
+                <Github className="w-4 h-4" />
+              </div>
+              <DialogTitle className="text-sm font-semibold">
+                Connect GitHub & Developer Activity
+              </DialogTitle>
+            </div>
+          </DialogHeader>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              syncMutation.mutate(githubUsername);
+            }}
+            className="p-5 space-y-4"
+          >
+            <div className="space-y-1.5">
+              <Label htmlFor="githubUser" className="text-[11px] font-semibold text-text-muted">
+                GitHub Username / Profile URL
+              </Label>
+              <Input
+                id="githubUser"
+                placeholder="e.g. torvalds or rohithgowdak"
+                value={githubUsername}
+                onChange={(e) => setGithubUsername(e.target.value)}
+                required
+                className="bg-bg-main border-border text-text-main h-10 text-xs font-semibold focus:border-primary/65"
+              />
+              <p className="text-[10px] text-text-dim">
+                We verify public commits, pull requests, and contributions to automatically check off daily coding tasks.
+              </p>
+            </div>
+
+            <div className="flex justify-end gap-2.5 pt-4 border-t border-border/40 mt-2">
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => setShowSyncModal(false)}
+                className="text-text-muted hover:text-text-main hover:bg-bg-elevated text-xs font-semibold h-9.5 px-4 cursor-pointer"
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={syncMutation.isPending || !githubUsername.trim()}
+                className="bg-primary hover:bg-primary-hover text-white font-semibold text-xs h-9.5 px-5 cursor-pointer gap-1.5"
+              >
+                {syncMutation.isPending ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Zap className="w-4 h-4" />
+                )}
+                Verify & Sync Activity
               </Button>
             </div>
           </form>

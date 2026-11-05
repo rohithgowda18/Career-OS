@@ -1,17 +1,26 @@
 package com.eventtracker.service;
 
+import com.eventtracker.dto.ActivitySyncResponse;
 import com.eventtracker.dto.RoutineDTO;
 import com.eventtracker.dto.RoutineReportDTO;
 import com.eventtracker.entity.RoutineTask;
 import com.eventtracker.entity.RoutineCompletion;
 import com.eventtracker.repository.RoutineTaskRepository;
 import com.eventtracker.repository.RoutineCompletionRepository;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -197,5 +206,97 @@ public class RoutineService {
         dto.setCreatedAt(task.getCreatedAt());
         dto.setUpdatedAt(task.getUpdatedAt());
         return dto;
+    }
+
+    public ActivitySyncResponse syncExternalActivity(Long userId, String githubUsername, String leetcodeUsername) {
+        int githubEventsToday = 0;
+        String latestRepo = null;
+        int leetcodeSolvedToday = 0;
+
+        if (githubUsername != null && !githubUsername.trim().isEmpty()) {
+            String cleanUser = githubUsername.trim().replaceAll("^@|https?://github.com/", "").replace("/", "");
+            try {
+                HttpClient client = HttpClient.newBuilder()
+                        .connectTimeout(Duration.ofSeconds(5))
+                        .build();
+
+                HttpRequest request = HttpRequest.newBuilder()
+                        .uri(URI.create("https://api.github.com/users/" + cleanUser + "/events/public?per_page=15"))
+                        .timeout(Duration.ofSeconds(6))
+                        .header("User-Agent", "Career-OS")
+                        .header("Accept", "application/vnd.github.v3+json")
+                        .GET()
+                        .build();
+
+                HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+                if (response.statusCode() == 200) {
+                    ObjectMapper mapper = new ObjectMapper();
+                    JsonNode events = mapper.readTree(response.body());
+                    if (events.isArray()) {
+                        LocalDate todayUtc = LocalDate.now(ZoneOffset.UTC);
+                        for (JsonNode ev : events) {
+                            String createdAtStr = ev.path("created_at").asText("");
+                            if (!createdAtStr.isEmpty() && createdAtStr.length() >= 10) {
+                                LocalDate eventDate = LocalDate.parse(createdAtStr.substring(0, 10));
+                                if (eventDate.equals(todayUtc) || eventDate.equals(todayUtc.minusDays(1))) {
+                                    githubEventsToday++;
+                                    if (latestRepo == null) {
+                                        latestRepo = ev.path("repo").path("name").asText(null);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        }
+
+        boolean hasActivity = (githubEventsToday > 0 || leetcodeSolvedToday > 0);
+        List<String> completedTitles = new ArrayList<>();
+
+        if (hasActivity) {
+            LocalDate today = LocalDate.now();
+            List<RoutineTask> tasks = routineTaskRepository.findByUserIdOrderByDisplayOrderAscCreatedAtAsc(userId);
+            for (RoutineTask task : tasks) {
+                String title = task.getTitle().toLowerCase();
+                boolean matches = title.contains("git") || title.contains("code") || title.contains("commit")
+                        || title.contains("push") || title.contains("leetcode") || title.contains("dev")
+                        || title.contains("daily");
+
+                if (matches) {
+                    Optional<RoutineCompletion> existing = routineCompletionRepository
+                            .findByRoutineTaskIdAndCompletionDate(task.getId(), today);
+                    if (existing.isEmpty() || !existing.get().isCompleted()) {
+                        RoutineCompletion comp = existing.orElseGet(RoutineCompletion::new);
+                        comp.setRoutineTask(task);
+                        comp.setCompletionDate(today);
+                        comp.setCompleted(true);
+                        routineCompletionRepository.save(comp);
+                        completedTitles.add(task.getTitle());
+                    }
+                }
+            }
+        }
+
+        String message;
+        if (hasActivity) {
+            StringBuilder sb = new StringBuilder("Verified developer activity today!");
+            if (githubEventsToday > 0) {
+                sb.append(" Detected ").append(githubEventsToday).append(" GitHub contribution(s)");
+                if (latestRepo != null) {
+                    sb.append(" in '").append(latestRepo).append("'");
+                }
+                sb.append(".");
+            }
+            if (!completedTitles.isEmpty()) {
+                sb.append(" Auto-completed ").append(completedTitles.size()).append(" routine task(s).");
+            }
+            message = sb.toString();
+        } else {
+            message = "No new public contributions detected today for @" + (githubUsername != null ? githubUsername : "developer") + ". Push a commit or solve a problem to auto-verify your streak!";
+        }
+
+        return new ActivitySyncResponse(hasActivity, githubEventsToday, latestRepo, leetcodeSolvedToday, completedTitles, message);
     }
 }

@@ -2,6 +2,10 @@ package com.careeros.ai.service;
 
 import com.careeros.ai.dto.PlacementDTO;
 import com.careeros.ai.dto.ApplicationDTO;
+import com.careeros.ai.dto.JobFitRequest;
+import com.careeros.ai.dto.JobFitResponse;
+import com.careeros.ai.dto.MockInterviewRequest;
+import com.careeros.ai.dto.MockInterviewResponse;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
@@ -334,5 +338,369 @@ public class GeminiExtractionService {
             }
         }
         throw new RuntimeException("All extraction attempts failed.", lastException);
+    }
+
+    public JobFitResponse analyzeJobFit(JobFitRequest request) {
+        if (request == null) {
+            throw new IllegalArgumentException("Job fit request cannot be null.");
+        }
+        String jd = request.getJobDescription() != null ? request.getJobDescription() : "";
+        String role = request.getRole() != null ? request.getRole() : "Software Engineer";
+        String company = request.getCompanyName() != null ? request.getCompanyName() : "Target Company";
+        List<JobFitRequest.CandidateSkillDTO> skills = request.getCandidateSkills() != null 
+                ? request.getCandidateSkills() 
+                : Collections.emptyList();
+
+        String apiKey = getApiKey();
+        if (apiKey != null && !apiKey.trim().isEmpty() && !jd.trim().isEmpty()) {
+            try {
+                return callGeminiForJobFit(company, role, jd, skills, apiKey);
+            } catch (Exception e) {
+                log.warn("Gemini call for Job Fit failed, falling back to heuristic engine: {}", e.getMessage());
+            }
+        }
+        return generateHeuristicJobFit(company, role, jd, skills);
+    }
+
+    private JobFitResponse callGeminiForJobFit(
+            String company,
+            String role,
+            String jd,
+            List<JobFitRequest.CandidateSkillDTO> candidateSkills,
+            String apiKey) throws Exception {
+
+        StringBuilder skillsList = new StringBuilder();
+        for (JobFitRequest.CandidateSkillDTO s : candidateSkills) {
+            skillsList.append("- ").append(s.getName())
+                    .append(" (Category: ").append(s.getCategory())
+                    .append(", Level: ").append(s.getLevel()).append(")\n");
+        }
+
+        String prompt = "You are an expert ATS (Applicant Tracking System) and Technical Career Strategist.\n"
+                + "Evaluate the candidate's skills against the target company and job description.\n"
+                + "Target Company: " + company + "\n"
+                + "Target Role: " + role + "\n"
+                + "Candidate Skills:\n" + skillsList + "\n\n"
+                + "Job Description:\n" + jd + "\n\n"
+                + "Return ONLY a valid JSON object matching this schema exactly:\n"
+                + "{\n"
+                + "  \"matchScore\": (integer 0-100),\n"
+                + "  \"summary\": \"(2-3 sentences concise assessment of readiness and gaps)\",\n"
+                + "  \"matchedSkills\": [\n"
+                + "    {\"skill\": \"Name\", \"candidateLevel\": \"LEVEL\", \"importance\": \"HIGH|MEDIUM|LOW\"}\n"
+                + "  ],\n"
+                + "  \"missingSkills\": [\n"
+                + "    {\"skill\": \"Name\", \"category\": \"BACKEND|FRONTEND|DATABASE|DEVOPS|LANGUAGES|TOOLS|OTHER\", \"suggestedLevel\": \"INTERMEDIATE|ADVANCED\", \"importance\": \"HIGH|MEDIUM|LOW\", \"whyNeeded\": \"Short reason\"}\n"
+                + "  ],\n"
+                + "  \"weakSkills\": [\"Skill names candidate has whose proficiency should be deepened\"],\n"
+                + "  \"recommendedActionItems\": [\"3-5 concrete study or project steps\"],\n"
+                + "  \"tailoredResumeBullets\": [\"2-3 impact-driven bullet points aligning candidate skills to this role\"]\n"
+                + "}\n"
+                + "Rules:\n"
+                + "* Output ONLY raw JSON, without markdown code blocks, backticks, or preamble.";
+
+        HttpClient client = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(15))
+                .build();
+
+        Map<String, Object> textPart = Map.of("text", prompt);
+        Map<String, Object> parts = Map.of("parts", List.of(textPart));
+        Map<String, Object> generationConfig = Map.of("responseMimeType", "application/json");
+
+        Map<String, Object> requestBodyMap = new HashMap<>();
+        requestBodyMap.put("contents", List.of(parts));
+        requestBodyMap.put("generationConfig", generationConfig);
+
+        String requestBody = objectMapper.writeValueAsString(requestBodyMap);
+        String modelName = getModel();
+        String url = "https://generativelanguage.googleapis.com/v1beta/models/" + modelName + ":generateContent?key=" + apiKey;
+
+        HttpRequest httpRequest = HttpRequest.newBuilder()
+                .uri(URI.create(url))
+                .timeout(Duration.ofSeconds(30))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(requestBody))
+                .build();
+
+        HttpResponse<String> response = client.send(httpRequest, HttpResponse.BodyHandlers.ofString());
+        if (response.statusCode() != 200) {
+            throw new RuntimeException("Gemini API error code: " + response.statusCode());
+        }
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> responseMap = objectMapper.readValue(response.body(), Map.class);
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> candidates = (List<Map<String, Object>>) responseMap.get("candidates");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> contentMap = (Map<String, Object>) candidates.get(0).get("content");
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> resParts = (List<Map<String, Object>>) contentMap.get("parts");
+        String extractedJson = (String) resParts.get(0).get("text");
+
+        extractedJson = extractedJson.trim();
+        if (extractedJson.startsWith("```")) {
+            int firstLineEnd = extractedJson.indexOf('\n');
+            int lastBackticks = extractedJson.lastIndexOf("```");
+            if (firstLineEnd != -1 && lastBackticks != -1 && lastBackticks > firstLineEnd) {
+                extractedJson = extractedJson.substring(firstLineEnd + 1, lastBackticks).trim();
+            }
+        }
+
+        return objectMapper.readValue(extractedJson, JobFitResponse.class);
+    }
+
+    private JobFitResponse generateHeuristicJobFit(
+            String company,
+            String role,
+            String jd,
+            List<JobFitRequest.CandidateSkillDTO> candidateSkills) {
+
+        String lowerJd = (jd + " " + role).toLowerCase();
+        
+        List<JobFitResponse.SkillMatchItem> matched = new ArrayList<>();
+        List<JobFitResponse.SkillGapItem> missing = new ArrayList<>();
+        List<String> weak = new ArrayList<>();
+
+        Set<String> candidateSkillNames = new HashSet<>();
+        for (JobFitRequest.CandidateSkillDTO cs : candidateSkills) {
+            String name = cs.getName();
+            candidateSkillNames.add(name.toLowerCase());
+            if (lowerJd.contains(name.toLowerCase())) {
+                String imp = (cs.getLevel() != null && cs.getLevel().equalsIgnoreCase("EXPERT")) ? "HIGH" : "MEDIUM";
+                matched.add(new JobFitResponse.SkillMatchItem(name, cs.getLevel(), imp));
+                if ("BEGINNER".equalsIgnoreCase(cs.getLevel())) {
+                    weak.add(name + " (currently Beginner, role typically expects Intermediate+)");
+                }
+            }
+        }
+
+        // Common industry tech terms and category classification
+        Map<String, String[]> commonTechMap = new LinkedHashMap<>();
+        commonTechMap.put("Docker", new String[]{"DEVOPS", "Containers for consistent deployments"});
+        commonTechMap.put("Kubernetes", new String[]{"DEVOPS", "Container orchestration & cloud scaling"});
+        commonTechMap.put("PostgreSQL", new String[]{"DATABASE", "Relational persistence and transactions"});
+        commonTechMap.put("Redis", new String[]{"DATABASE", "In-memory caching and session store"});
+        commonTechMap.put("Kafka", new String[]{"BACKEND", "Event-driven asynchronous streaming"});
+        commonTechMap.put("AWS", new String[]{"DEVOPS", "Cloud infrastructure & serverless services"});
+        commonTechMap.put("Java", new String[]{"LANGUAGES", "Core enterprise backend programming"});
+        commonTechMap.put("Spring Boot", new String[]{"BACKEND", "Microservices framework & REST APIs"});
+        commonTechMap.put("React", new String[]{"FRONTEND", "Component-driven single page UI"});
+        commonTechMap.put("TypeScript", new String[]{"LANGUAGES", "Type safety for fullstack engineering"});
+        commonTechMap.put("CI/CD", new String[]{"DEVOPS", "Automated test & delivery pipelines"});
+        commonTechMap.put("GraphQL", new String[]{"BACKEND", "Flexible API queries"});
+        commonTechMap.put("System Design", new String[]{"BACKEND", "Scalability & fault tolerance architecture"});
+
+        for (Map.Entry<String, String[]> entry : commonTechMap.entrySet()) {
+            String tech = entry.getKey();
+            if (lowerJd.contains(tech.toLowerCase()) && !candidateSkillNames.contains(tech.toLowerCase())) {
+                missing.add(new JobFitResponse.SkillGapItem(
+                        tech,
+                        entry.getValue()[0],
+                        "INTERMEDIATE",
+                        "HIGH",
+                        entry.getValue()[1]
+                ));
+            }
+        }
+
+        int totalFound = matched.size();
+        int totalMissing = missing.size();
+        int score = 70;
+        if (totalFound + totalMissing > 0) {
+            score = (int) Math.round(((double) totalFound / (totalFound + totalMissing)) * 100);
+            score = Math.max(25, Math.min(95, score));
+        }
+
+        String summary = String.format(
+                "You match %d required technical competencies for %s at %s with a compatibility score of %d%%. Addressing key gaps like %s will significantly elevate your interview rate.",
+                matched.size(), role, company, score,
+                missing.isEmpty() ? "advanced system design" : missing.get(0).getSkill()
+        );
+
+        List<String> actions = new ArrayList<>();
+        actions.add("Tailor your resume headline specifically for the " + role + " role at " + company + ".");
+        if (!missing.isEmpty()) {
+            actions.add("Build a targeted proof-of-concept project demonstrating " + missing.get(0).getSkill() + " and add it to your GitHub.");
+        }
+        actions.add("Practice timed LeetCode Medium data structure problems focused on Array, Tree, and Graph traversals.");
+        actions.add("Review the primary system architecture patterns (caching, horizontal scaling, read replicas) expected for " + role + ".");
+
+        List<String> resumeBullets = new ArrayList<>();
+        resumeBullets.add(String.format("Architected modular microservices leveraging %s, improving system throughput and reducing query response times.",
+                matched.isEmpty() ? "modern frameworks" : matched.get(0).getSkill()));
+        resumeBullets.add(String.format("Collaborated on full-stack feature delivery using %s, establishing automated validation and test coverage.",
+                matched.size() > 1 ? matched.get(1).getSkill() : "best software engineering practices"));
+
+        return new JobFitResponse(
+                score,
+                summary,
+                matched,
+                missing,
+                weak,
+                actions,
+                resumeBullets
+        );
+    }
+
+    public MockInterviewResponse generateMockInterview(MockInterviewRequest request) {
+        if (request == null) {
+            throw new IllegalArgumentException("Mock interview request cannot be null.");
+        }
+        String company = (request.getCompanyName() != null && !request.getCompanyName().trim().isEmpty())
+                ? request.getCompanyName().trim()
+                : "Tech Company";
+        String role = (request.getRole() != null && !request.getRole().trim().isEmpty())
+                ? request.getRole().trim()
+                : "Software Engineer";
+        String roundType = (request.getRoundType() != null && !request.getRoundType().trim().isEmpty())
+                ? request.getRoundType().trim()
+                : "ALL";
+        String jd = request.getJobDescription() != null ? request.getJobDescription() : "";
+
+        String apiKey = getApiKey();
+        if (apiKey != null && !apiKey.trim().isEmpty()) {
+            try {
+                return callGeminiForMockInterview(company, role, roundType, jd, apiKey);
+            } catch (Exception e) {
+                log.warn("Gemini call for mock interview failed, falling back to heuristic generator: {}", e.getMessage());
+            }
+        }
+        return generateHeuristicMockInterview(company, role, roundType, jd);
+    }
+
+    private MockInterviewResponse callGeminiForMockInterview(
+            String company,
+            String role,
+            String roundType,
+            String jd,
+            String apiKey) throws Exception {
+
+        String prompt = "You are a Principal Software Engineer and Technical Hiring Manager at " + company + ".\n"
+                + "Generate 4 realistic, high-signal interview questions tailored specifically for a " + role + " candidate.\n"
+                + "Round Type Focus: " + roundType + "\n"
+                + "Context / Job Description: " + jd + "\n\n"
+                + "Output ONLY a valid JSON object matching this schema:\n"
+                + "{\n"
+                + "  \"companyName\": \"" + company + "\",\n"
+                + "  \"role\": \"" + role + "\",\n"
+                + "  \"overview\": \"Concise 2-sentence summary of what " + company + " looks for in " + role + " candidates.\",\n"
+                + "  \"questions\": [\n"
+                + "    {\n"
+                + "      \"id\": \"q1\",\n"
+                + "      \"roundType\": \"CODING|SYSTEM_DESIGN|BEHAVIORAL|TECHNICAL\",\n"
+                + "      \"title\": \"Short Question Title\",\n"
+                + "      \"question\": \"The full question prompt as asked in an interview\",\n"
+                + "      \"difficulty\": \"EASY|MEDIUM|HARD\",\n"
+                + "      \"keyTalkingPoints\": \"Key evaluation signals, complexity expectations, and core principles to hit\",\n"
+                + "      \"sampleAnswerSummary\": \"High-level recommended architecture, data structure, or STAR framework response\"\n"
+                + "    }\n"
+                + "  ]\n"
+                + "}\n"
+                + "Rules: Output ONLY raw JSON without markdown formatting or code blocks.";
+
+        HttpClient client = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(15))
+                .build();
+
+        Map<String, Object> textPart = Map.of("text", prompt);
+        Map<String, Object> parts = Map.of("parts", List.of(textPart));
+        Map<String, Object> generationConfig = Map.of("responseMimeType", "application/json");
+
+        Map<String, Object> requestBodyMap = new HashMap<>();
+        requestBodyMap.put("contents", List.of(parts));
+        requestBodyMap.put("generationConfig", generationConfig);
+
+        String requestBody = objectMapper.writeValueAsString(requestBodyMap);
+        String modelName = getModel();
+        String url = "https://generativelanguage.googleapis.com/v1beta/models/" + modelName + ":generateContent?key=" + apiKey;
+
+        HttpRequest httpRequest = HttpRequest.newBuilder()
+                .uri(URI.create(url))
+                .timeout(Duration.ofSeconds(30))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(requestBody))
+                .build();
+
+        HttpResponse<String> response = client.send(httpRequest, HttpResponse.BodyHandlers.ofString());
+        if (response.statusCode() != 200) {
+            throw new RuntimeException("Gemini API error code: " + response.statusCode());
+        }
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> responseMap = objectMapper.readValue(response.body(), Map.class);
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> candidates = (List<Map<String, Object>>) responseMap.get("candidates");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> contentMap = (Map<String, Object>) candidates.get(0).get("content");
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> resParts = (List<Map<String, Object>>) contentMap.get("parts");
+        String extractedJson = (String) resParts.get(0).get("text");
+
+        extractedJson = extractedJson.trim();
+        if (extractedJson.startsWith("```")) {
+            int firstLineEnd = extractedJson.indexOf('\n');
+            int lastBackticks = extractedJson.lastIndexOf("```");
+            if (firstLineEnd != -1 && lastBackticks != -1 && lastBackticks > firstLineEnd) {
+                extractedJson = extractedJson.substring(firstLineEnd + 1, lastBackticks).trim();
+            }
+        }
+
+        return objectMapper.readValue(extractedJson, MockInterviewResponse.class);
+    }
+
+    private MockInterviewResponse generateHeuristicMockInterview(
+            String company,
+            String role,
+            String roundType,
+            String jd) {
+
+        String overview = String.format(
+                "Interview loops for %s at %s heavily evaluate distributed systems fundamentals, clean data structure algorithms, and ownership.",
+                role, company
+        );
+
+        List<MockInterviewResponse.InterviewQuestion> questions = new ArrayList<>();
+
+        questions.add(new MockInterviewResponse.InterviewQuestion(
+                "q1",
+                "CODING",
+                "LRU Cache or Sliding Window Rate Limiter",
+                "Design and implement an in-memory data structure that evicts the least recently used element when capacity is exceeded, supporting O(1) get and put operations.",
+                "MEDIUM",
+                "Interviewer evaluates optimal time complexity (O(1) hash map + doubly linked list), edge cases like capacity 0 or update vs insert, and thread safety considerations.",
+                "Combine a HashMap<Key, Node> with a custom DoublyLinkedList. Move accessed nodes to the head; evict from the tail when capacity is reached."
+        ));
+
+        questions.add(new MockInterviewResponse.InterviewQuestion(
+                "q2",
+                "SYSTEM_DESIGN",
+                "Design a Scalable Event / Notification Pipeline",
+                String.format("How would you architect a fault-tolerant system at %s capable of processing 100,000 asynchronous status notifications per second with at-least-once delivery?", company),
+                "HARD",
+                "Assess knowledge of message brokers (Kafka/RabbitMQ), partitioning keys, idempotent consumer deduplication via Redis/DB unique indexes, and dead-letter queues.",
+                "Ingress Gateway accepts events -> publishes to partitioned Kafka topics -> Worker pool processes with idempotency token stored in Redis -> Publishes down to push notification/email provider."
+        ));
+
+        questions.add(new MockInterviewResponse.InterviewQuestion(
+                "q3",
+                "BEHAVIORAL",
+                "Resolving Cross-Team Disagreements & Production Outages",
+                "Tell me about a time when you strongly disagreed with a senior engineer or product manager on an architectural decision. How did you handle it?",
+                "MEDIUM",
+                "Signals: Intellectual humility, reliance on empirical metrics/benchmarks over emotion, and commitment to the team once a consensus is reached (Disagree and Commit).",
+                "Use the STAR method: Situation (latency spike on monolith), Task (evaluate migration to microservices), Action (built benchmarks and presented data), Result (reduced p99 latency by 45%)."
+        ));
+
+        questions.add(new MockInterviewResponse.InterviewQuestion(
+                "q4",
+                "TECHNICAL",
+                "Database Indexing & Concurrency Control",
+                "Explain how PostgreSQL B-Tree indexes work, when an index lookup turns into a sequential scan, and how you resolve deadlocks in transactional microservices.",
+                "MEDIUM",
+                "Understanding of table bloat, EXPLAIN ANALYZE, composite index column ordering, and monotonic lock acquisition ordering.",
+                "Composite index requires leading column matching. Avoid deadlocks by sorting resource IDs prior to batch transactional updates and setting short lock timeouts."
+        ));
+
+        return new MockInterviewResponse(company, role, overview, questions);
     }
 }
