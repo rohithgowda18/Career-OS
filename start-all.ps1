@@ -1,4 +1,4 @@
-﻿# ==============================================================================
+# ==============================================================================
 # Career OS - One-Click Full Stack Launcher
 # ==============================================================================
 
@@ -190,3 +190,4 @@ Write-Host "`n[🚀] Opening Web App at http://localhost:5173 ..." -ForegroundCo
 Start-Process "http://localhost:5173"
 
 Write-Host "`n[i] All services are running! To stop everything cleanly, run: .\stop-all.bat`n" -ForegroundColor DarkGray
+

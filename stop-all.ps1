@@ -1,4 +1,4 @@
-﻿# ==============================================================================
+# ==============================================================================
 # Career OS - Clean Shutdown Script
 # ==============================================================================
 
@@ -66,3 +66,4 @@ Write-Host " [✓] Cleaned up $killedCount service process(es)." -ForegroundColo
 Write-Host " [✓] All ports released (5173, 8080, 8081, 8082, 8085, 8761)." -ForegroundColor Green
 Write-Host " [i] PostgreSQL was left running for fast re-launch." -ForegroundColor DarkGray
 Write-Host "================================================================`n" -ForegroundColor Magenta
+
