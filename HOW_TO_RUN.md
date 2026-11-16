@@ -58,7 +58,30 @@ AI_EXTRACTION_SERVICE_URL=http://localhost:8082
 
 ## 🚀 How to Run (Step-by-Step in Order)
 
-### Method 1: Docker Compose (Fastest & Recommended)
+### Method 1: 1-Click Native Launcher (Easiest & Recommended)
+
+Simply double-click:
+```text
+start-all.bat
+```
+*(Or in PowerShell: `.\start-all.ps1`)*
+
+**What this automatically does:**
+1. Verifies your JDK / `JAVA_HOME`.
+2. Checks PostgreSQL and starts it automatically if offline.
+3. Spawns each microservice in order: Eureka (8761), AI Extraction (8082), Backend (8085), Auth (8081), Gateway (8080), and Web Client (5173).
+4. Monitors ports until all 6 services report healthy.
+5. Automatically opens **http://localhost:5173** in your default browser.
+
+To cleanly shut down and release all ports:
+```text
+stop-all.bat
+```
+*(Or in PowerShell: `.\stop-all.ps1`)*
+
+---
+
+### Method 2: Docker Compose
 
 Run all backend microservices, database, and service discovery in one command:
 
@@ -73,7 +96,7 @@ npm --prefix apps/web run dev
 
 ---
 
-### Method 2: Manual Local Startup (Order of Execution)
+### Method 3: Manual Local Startup (Order of Execution)
 
 If running services individually in separate terminal sessions, execute them in this exact order:
 
@@ -215,3 +238,4 @@ To test and create an optimized production build of the frontend:
 npm --prefix apps/web run build
 ```
 The output will be placed in `apps/web/dist/` with PWA service workers generated.
+
