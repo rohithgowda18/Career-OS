@@ -5,21 +5,14 @@
 $Host.UI.RawUI.WindowTitle = "Career OS - Shutdown"
 Clear-Host
 
-Write-Host @"
-================================================================
-   ____                          ___  ____  
-  / ___|__ _ _ __ ___  ___ _ __ / _ \/ ___| 
- | |   / _` | '__/ _ \/ _ \ '__| | | \___ \ 
- | |__| (_| | | |  __/  __/ |  | |_| |___) |
-  \____\__,_|_|  \___|\___|_|   \___/|____/ 
-                                           
-                  CLEAN SHUTDOWN
-================================================================
-"@ -ForegroundColor Magenta
+Write-Host "================================================================" -ForegroundColor Magenta
+Write-Host "   CAREER OS - CLEAN SHUTDOWN                                   " -ForegroundColor Magenta
+Write-Host "================================================================" -ForegroundColor Magenta
 
 $targetPorts = @(5173, 8080, 8081, 8082, 8085, 8761)
 
-Write-Host "`n[*] Terminating Career OS service processes on ports: $($targetPorts -join ', ')..." -ForegroundColor Yellow
+Write-Host ""
+Write-Host "[*] Terminating Career OS service processes on ports: $($targetPorts -join ', ')..." -ForegroundColor Yellow
 
 $killedCount = 0
 
@@ -39,7 +32,6 @@ foreach ($port in $targetPorts) {
             }
         }
     } catch {
-        # Fallback using netstat
         $lines = cmd /c "netstat -ano | findstr :$port"
         foreach ($line in $lines) {
             $tokens = ($line.Trim() -split '\s+')
@@ -54,16 +46,16 @@ foreach ($port in $targetPorts) {
     }
 }
 
-# Also close any lingering titled Career OS windows
 Get-Process powershell -ErrorAction SilentlyContinue | Where-Object { 
     $_.MainWindowTitle -like "Career OS - *" -and $_.Id -ne $PID 
 } | Stop-Process -Force -ErrorAction SilentlyContinue
 
 Start-Sleep -Seconds 1
 
-Write-Host "`n================================================================" -ForegroundColor Magenta
-Write-Host " [✓] Cleaned up $killedCount service process(es)." -ForegroundColor Green
-Write-Host " [✓] All ports released (5173, 8080, 8081, 8082, 8085, 8761)." -ForegroundColor Green
+Write-Host ""
+Write-Host "================================================================" -ForegroundColor Magenta
+Write-Host " [OK] Cleaned up $killedCount service process(es)." -ForegroundColor Green
+Write-Host " [OK] All ports released (5173, 8080, 8081, 8082, 8085, 8761)." -ForegroundColor Green
 Write-Host " [i] PostgreSQL was left running for fast re-launch." -ForegroundColor DarkGray
-Write-Host "================================================================`n" -ForegroundColor Magenta
-
+Write-Host "================================================================" -ForegroundColor Magenta
+Write-Host ""
