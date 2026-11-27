@@ -13,18 +13,18 @@
 
   --font-sans: 'Geist', 'Inter', system-ui, sans-serif;
 
-  /* Modern Premium SaaS Palette (Workflow-first) */
-  --color-bg-main: #09090B;
-  --color-bg-card: #111113;
-  --color-bg-elevated: #18181B;
-  --color-border: #27272A;
-  --color-primary: #6366F1;
-  --color-primary-hover: #7C7FF7;
+  /* Linear / Neo-Minimalist SaaS Palette */
+  --color-bg-main: #08090A;
+  --color-bg-card: #121316;
+  --color-bg-elevated: #181A1F;
+  --color-border: #22262B;
+  --color-primary: #5E6AD2;
+  --color-primary-hover: #717DE3;
   
   /* Text Colors */
-  --color-text-main: #FAFAFA;
-  --color-text-muted: #A1A1AA;
-  --color-text-dim: #71717A;
+  --color-text-main: #F7F8F8;
+  --color-text-muted: #8A919E;
+  --color-text-dim: #525866;
   
   --color-success: #22C55E;
   --color-warning: #F59E0B;

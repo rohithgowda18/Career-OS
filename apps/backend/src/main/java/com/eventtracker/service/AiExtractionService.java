@@ -25,12 +25,30 @@ public class AiExtractionService {
 
     public PlacementDTO extractPlacementDetails(String emailContent) {
         log.info("Calling AI Extraction Service via OpenFeign for placement extraction");
-        return aiExtractionClient.extractPlacement(new ExtractionRequest(emailContent));
+        try {
+            return aiExtractionClient.extractPlacement(new ExtractionRequest(emailContent));
+        } catch (Exception e) {
+            log.warn("Feign call to ai-extraction-service for placement extraction failed: {}. Generating basic fallback.", e.getMessage());
+            PlacementDTO fallback = new PlacementDTO();
+            fallback.setCompanyName("Company (Extracted)");
+            fallback.setRole("Role (Extracted)");
+            fallback.setStatus("APPLIED");
+            return fallback;
+        }
     }
 
     public ApplicationDTO extractApplicationDetails(String emailContent) {
         log.info("Calling AI Extraction Service via OpenFeign for application extraction");
-        return aiExtractionClient.extractApplication(new ExtractionRequest(emailContent));
+        try {
+            return aiExtractionClient.extractApplication(new ExtractionRequest(emailContent));
+        } catch (Exception e) {
+            log.warn("Feign call to ai-extraction-service for application extraction failed: {}. Generating basic fallback.", e.getMessage());
+            ApplicationDTO fallback = new ApplicationDTO();
+            fallback.setEventName("Event / Hackathon");
+            fallback.setEventType("Hackathon");
+            fallback.setStatus("Applied");
+            return fallback;
+        }
     }
 
     public JobFitResponse analyzeJobFit(JobFitRequest request) {

@@ -79,49 +79,42 @@ export default function PlacementsPage() {
         {analyticsQuery.isLoading ? (
           <PlacementsSkeleton />
         ) : (
-          <div className="flex flex-wrap items-center justify-between gap-y-2 gap-x-6 text-xs text-text-muted border-b border-border/40 pb-4">
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-              <span className="flex items-center gap-1.5">
-                Total Opportunities: <strong className="text-text-main font-semibold">{stats.total}</strong>
-              </span>
-              <span className="text-text-dim/40">•</span>
-              <span className="flex items-center gap-1.5">
-                Applied: <strong className="text-text-main font-semibold">{stats.applied}</strong>
-              </span>
-              <span className="text-text-dim/40">•</span>
-              <span className="flex items-center gap-1.5">
-                Assessments: <strong className="text-text-main font-semibold">{stats.assessments}</strong>
-              </span>
-              <span className="text-text-dim/40">•</span>
-              <span className="flex items-center gap-1.5">
-                Interviews: <strong className="text-text-main font-semibold">{stats.interviews}</strong>
-              </span>
-              <span className="text-text-dim/40">•</span>
-              <span className="flex items-center gap-1.5">
-                Offers: <strong className="text-success font-semibold">{stats.offers} 🎉</strong>
-              </span>
-            </div>
-
-            {/* Status select filter placed inline with KPIs */}
-            <div className="flex items-center gap-2.5">
-              <span className="text-[11px] font-semibold text-text-muted">Status:</span>
-              <select
-                value={status}
-                onChange={(e) => {
-                  setStatus(e.target.value);
-                  setPage(0);
-                }}
-                className="text-[11px] bg-bg-elevated border border-border rounded-lg px-2 py-0.5 text-text-main focus:outline-none focus:border-primary/50 cursor-pointer h-7"
-              >
-                <option value="ALL">All</option>
-                <option value="APPLIED">Applied</option>
-                <option value="ASSESSMENT_SCHEDULED">Assess Scheduled</option>
-                <option value="ASSESSMENT_COMPLETED">Assess Done</option>
-                <option value="INTERVIEW_SCHEDULED">Interview Scheduled</option>
-                <option value="INTERVIEW_COMPLETED">Interview Done</option>
-                <option value="OFFER_RECEIVED">Offer Received</option>
-                <option value="REJECTED">Rejected</option>
-              </select>
+          /* TealHQ Interactive Pipeline Funnel Bar */
+          <div className="bg-[#121316] border border-[#22262B] rounded-xl p-2 shadow-xs">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-1.5">
+              {[
+                { label: "All Opportunities", val: "ALL", count: stats.total },
+                { label: "Applied", val: "APPLIED", count: stats.applied },
+                { label: "Assessments", val: "ASSESSMENT_SCHEDULED", count: stats.assessments },
+                { label: "Interviews", val: "INTERVIEW_SCHEDULED", count: stats.interviews },
+                { label: "Offers", val: "OFFER_RECEIVED", count: stats.offers, isOffer: true },
+                { label: "Rejected", val: "REJECTED", count: stats.rejected },
+              ].map((step) => {
+                const isActive = status === step.val;
+                return (
+                  <button
+                    key={step.val}
+                    onClick={() => {
+                      setStatus(step.val);
+                      setPage(0);
+                    }}
+                    className={cn(
+                      "flex flex-col items-center justify-center py-2 px-3 rounded-lg text-center transition-all cursor-pointer",
+                      isActive
+                        ? "bg-[#5E6AD2]/15 border border-[#5E6AD2]/30 text-[#F7F8F8]"
+                        : "bg-transparent hover:bg-[#181A1F] text-[#8A919E] border border-transparent"
+                    )}
+                  >
+                    <span className="text-[11px] font-medium tracking-tight mb-0.5">{step.label}</span>
+                    <span className={cn(
+                      "text-xs font-bold",
+                      isActive ? "text-[#5E6AD2]" : step.isOffer && step.count > 0 ? "text-emerald-400" : "text-[#F7F8F8]"
+                    )}>
+                      {step.count}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         )}

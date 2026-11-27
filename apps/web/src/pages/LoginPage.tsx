@@ -40,8 +40,10 @@ export default function LoginPage() {
       setIsWakingBackend(true);
       toast.info("Server is waking up, please wait a moment...");
       
-      // Wait until isBackendReady becomes true (polled by AuthProvider)
-      while (true) {
+      // Wait until isBackendReady becomes true with a bounded 45-second timeout
+      let elapsedSeconds = 0;
+      const MAX_WAIT_SECONDS = 45;
+      while (elapsedSeconds < MAX_WAIT_SECONDS) {
         if (typeof window !== "undefined" && (window as any).__backendReadyFlag) {
           break;
         }
@@ -50,8 +52,15 @@ export default function LoginPage() {
           break;
         }
         await new Promise(resolve => setTimeout(resolve, 1000));
+        elapsedSeconds += 1;
       }
+
       setIsWakingBackend(false);
+
+      if (elapsedSeconds >= MAX_WAIT_SECONDS && !isBackendReady && !(window as any).__backendReadyFlag) {
+        toast.error("Backend wake-up timed out. Please check your network connection and try again.");
+        throw new Error("Backend connection timed out. Please retry.");
+      }
     }
 
     try {

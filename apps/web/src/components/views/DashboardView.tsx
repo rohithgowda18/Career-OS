@@ -192,11 +192,61 @@ export default function DashboardView() {
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto animate-in fade-in duration-300">
-      {/* Personalized Greeting Header */}
-      <div className="border-b border-border/60 pb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <h2 className="text-[24px] sm:text-[32px] font-bold tracking-tight text-text-main">
-          {greeting}, {userName}
-        </h2>
+      {/* Modern High-Impact Header */}
+      <div className="border-b border-border/60 pb-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h2 className="text-[22px] sm:text-[28px] font-bold tracking-tight text-text-main">
+            {greeting}, {userName}
+          </h2>
+          <p className="text-xs text-text-muted mt-0.5">
+            Here's what requires your attention in your career pipeline today.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button
+            size="sm"
+            onClick={() => setShowAddPlacementModal(true)}
+            className="h-8.5 px-3 text-xs font-medium bg-primary hover:bg-primary-hover text-white shadow-xs flex items-center gap-1.5 cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Add Job</span>
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setShowAddAppModal(true)}
+            className="h-8.5 px-3 text-xs font-medium border-border bg-bg-card hover:bg-bg-elevated text-text-main flex items-center gap-1.5 cursor-pointer"
+          >
+            <Calendar className="w-3.5 h-3.5 text-text-dim" />
+            <span>Add Event</span>
+          </Button>
+        </div>
+      </div>
+
+      {/* Action Center Banner */}
+      <div className="p-4 rounded-xl border border-border/80 bg-gradient-to-r from-[#5E6AD2]/10 via-bg-card to-bg-card flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs">
+        <div className="flex items-center gap-3">
+          <div className="w-8 h-8 rounded-lg bg-primary/20 border border-primary/30 flex items-center justify-center shrink-0">
+            <CheckCircle2 className="w-4 h-4 text-primary" />
+          </div>
+          <div>
+            <h4 className="text-xs font-semibold text-text-main mb-0.5">Daily Routine Goal</h4>
+            <p className="text-[11px] text-text-muted">
+              {totalTasksCount > 0 
+                ? `${completedTasksCount} of ${totalTasksCount} tasks completed (${completionPercentage}%) today` 
+                : "No daily tasks configured yet."}
+            </p>
+          </div>
+        </div>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => window.history.pushState(null, "", "/dashboard?view=routine")}
+          className="text-xs font-medium h-8 px-3 border-border bg-bg-elevated/60 hover:bg-bg-elevated text-text-main flex items-center gap-1.5 cursor-pointer shrink-0"
+        >
+          <span>Open Routine</span>
+          <ArrowRight className="w-3 h-3 text-text-dim" />
+        </Button>
       </div>
 
       {/* Today's Focus Action Cards Grid */}

@@ -441,14 +441,20 @@ export default function DashboardLayout({ activeTab, children }: DashboardLayout
       {/* Main Content Area */}
       <div className="flex-1 md:pl-64 flex flex-col min-w-0">
         {/* Desktop Top command bar */}
-        <header className={cn("hidden md:flex sticky top-0 z-20 h-14 items-center justify-between px-8 bg-opacity-80 backdrop-blur-md border-b border-border/60", themeTokens.navbarBg)}>
-          <div className="flex items-center gap-3">
-            <span className="text-xs font-medium text-text-dim uppercase tracking-wider">Workspace</span>
-            <ChevronRight className="w-3 h-3 text-text-dim" />
-            <span className="text-xs font-semibold text-text-main capitalize">{activeTab === "kanban" ? "Applications" : activeTab}</span>
+        <header className={cn("hidden md:flex sticky top-0 z-20 h-14 items-center justify-between px-8 bg-[#08090A]/90 backdrop-blur-md border-b border-border/60", themeTokens.navbarBg)}>
+          <div className="flex items-center gap-2.5">
+            <span className="text-[11px] font-semibold text-text-dim uppercase tracking-wider">Career OS</span>
+            <span className="text-text-dim text-xs">/</span>
+            <span className="text-xs font-semibold text-text-main capitalize">
+              {activeTab === "kanban" ? "Applications" : activeTab === "routine" ? "Daily Routine" : activeTab}
+            </span>
           </div>
 
-<div className="flex items-center gap-3">
+          <div className="flex items-center gap-3">
+            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#121316] border border-border text-[11px] text-text-muted">
+              <span>Quick Search</span>
+              <kbd className="px-1.5 py-0.5 text-[10px] font-mono bg-[#181A1F] border border-border rounded text-text-dim">⌘K</kbd>
+            </div>
             <ThemeSelector currentTheme={currentTheme} setTheme={setTheme} variant="icon" />
 
             <DropdownMenu>
