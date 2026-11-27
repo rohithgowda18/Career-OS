@@ -34,12 +34,15 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { navigateWithTransition } from "@/lib/viewTransition";
 import { useLocation } from "wouter";
 import { usePWAInstall } from "@/hooks/usePWAInstall";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import AddApplicationModal from "@/components/AddApplicationModal";
 import AddPlacementModal from "@/components/AddPlacementModal";
+import JobFitModal from "@/components/JobFitModal";
+import CommandPalette from "@/components/CommandPalette";
 import InstallAppDialog from "@/components/InstallAppDialog";
 import ThemeSelector from "@/components/ThemeSelector";
 
@@ -66,6 +69,20 @@ export default function DashboardLayout({ activeTab, children }: DashboardLayout
   // Global modals state
   const [showAddAppModal, setShowAddAppModal] = useState(false);
   const [showAddPlacementModal, setShowAddPlacementModal] = useState(false);
+  const [showJobFitModal, setShowJobFitModal] = useState(false);
+  const [showCommandPalette, setShowCommandPalette] = useState(false);
+
+  // Global Keyboard Listener for ⌘K and Ctrl+K
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === "k") {
+        e.preventDefault();
+        setShowCommandPalette((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
 
   // PWA Experience states
   const [showInstallBanner, setShowInstallBanner] = useState(() => {
@@ -259,7 +276,7 @@ export default function DashboardLayout({ activeTab, children }: DashboardLayout
   ] as const;
 
   const handleTabClick = (path: string) => {
-    setLocation(path);
+    navigateWithTransition(() => setLocation(path));
   };
 
   return (
@@ -451,10 +468,13 @@ export default function DashboardLayout({ activeTab, children }: DashboardLayout
           </div>
 
           <div className="flex items-center gap-3">
-            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#121316] border border-border text-[11px] text-text-muted">
+            <button
+              onClick={() => setShowCommandPalette(true)}
+              className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[#121316] hover:bg-[#181A1F] border border-border text-[11px] text-text-muted hover:text-text-main transition-colors cursor-pointer"
+            >
               <span>Quick Search</span>
               <kbd className="px-1.5 py-0.5 text-[10px] font-mono bg-[#181A1F] border border-border rounded text-text-dim">⌘K</kbd>
-            </div>
+            </button>
             <ThemeSelector currentTheme={currentTheme} setTheme={setTheme} variant="icon" />
 
             <DropdownMenu>
@@ -476,7 +496,10 @@ export default function DashboardLayout({ activeTab, children }: DashboardLayout
         </header>
 
         {/* Content Wrapper */}
-        <main className="flex-1 py-6 px-4 md:px-8">
+        <main
+          className="flex-1 py-6 px-4 md:px-8"
+          style={{ viewTransitionName: "main-content" } as React.CSSProperties}
+        >
           {isInstallable && showInstallBanner && (
             <div className="mb-6 bg-bg-card border border-primary/20 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 animate-in fade-in duration-300 shadow-sm">
               <div className="flex items-start sm:items-center gap-3">
@@ -540,6 +563,18 @@ export default function DashboardLayout({ activeTab, children }: DashboardLayout
       </nav>
 
 
+
+      {/* Command Palette (⌘K) Modal */}
+      <CommandPalette
+        open={showCommandPalette}
+        onOpenChange={setShowCommandPalette}
+        onAddPlacement={() => setShowAddPlacementModal(true)}
+        onAddApplication={() => setShowAddAppModal(true)}
+        onJobFit={() => setShowJobFitModal(true)}
+      />
+
+      {/* Global Job Fit Modal */}
+      <JobFitModal open={showJobFitModal} onOpenChange={setShowJobFitModal} />
 
       {/* PWA Install Dialog */}
       <InstallAppDialog open={showInstallDialog} onOpenChange={setShowInstallDialog} />

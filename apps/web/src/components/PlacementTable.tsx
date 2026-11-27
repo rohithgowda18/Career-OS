@@ -26,6 +26,7 @@ import AddPlacementModal from "@/components/AddPlacementModal";
 import JobFitModal from "@/components/JobFitModal";
 import MockInterviewModal from "@/components/MockInterviewModal";
 import OutreachModal from "@/components/OutreachModal";
+import PlacementDetailDrawer from "@/components/PlacementDetailDrawer";
 import PlacementCard from "@/components/PlacementCard";
 import EmptyState from "@/components/ui/EmptyState";
 import { cn } from "@/lib/utils";
@@ -72,8 +73,15 @@ export default function PlacementTable({ page, setPage, pageSize, status, setSta
   const [mockPlacement, setMockPlacement] = useState<any>(null);
   const [showOutreachModal, setShowOutreachModal] = useState(false);
   const [outreachPlacement, setOutreachPlacement] = useState<any>(null);
+  const [drawerPlacement, setDrawerPlacement] = useState<any>(null);
+  const [showDetailDrawer, setShowDetailDrawer] = useState(false);
   const [copiedUrlId, setCopiedUrlId] = useState<number | null>(null);
   const queryClient = useQueryClient();
+
+  const handleOpenDrawer = (placement: any) => {
+    setDrawerPlacement(placement);
+    setShowDetailDrawer(true);
+  };
 
   const handleAnalyzeFit = (placement: any) => {
     setJobFitPlacement(placement);
@@ -213,7 +221,7 @@ export default function PlacementTable({ page, setPage, pageSize, status, setSta
               <PlacementCard
                 key={p.id}
                 placement={p}
-                onEdit={() => handleEdit(p)}
+                onEdit={() => handleOpenDrawer(p)}
                 onDelete={() => handleDelete(p.id, p.companyName)}
                 onAnalyzeFit={() => handleAnalyzeFit(p)}
                 onMockInterview={() => handleMockInterview(p)}
@@ -241,7 +249,11 @@ export default function PlacementTable({ page, setPage, pageSize, status, setSta
             </thead>
             <tbody className="divide-y divide-border/60">
               {placements.map((p: any) => (
-                <tr key={p.id} className={cn("transition-colors group", themeTokens.tableRowClass)}>
+                <tr
+                  key={p.id}
+                  onClick={() => handleOpenDrawer(p)}
+                  className={cn("transition-colors group cursor-pointer", themeTokens.tableRowClass)}
+                >
                   <td className={cn("p-3 font-semibold text-xs truncate max-w-[120px]", themeTokens.headingColor)}>{p.companyName}</td>
                   <td className={cn("p-3 text-xs truncate max-w-[120px]", themeTokens.textColor)}>{p.role}</td>
                   <td className="p-3 text-xs text-text-muted">
@@ -311,7 +323,7 @@ export default function PlacementTable({ page, setPage, pageSize, status, setSta
                       <span className="text-text-dim/40">-</span>
                     )}
                   </td>
-                  <td className="p-3 text-right">
+                  <td className="p-3 text-right" onClick={(e) => e.stopPropagation()}>
                     <div className="flex items-center justify-end gap-1 opacity-75 group-hover:opacity-100 transition-opacity">
                       {p.applicationLink && (
                         <div className="flex items-center gap-1">
@@ -471,6 +483,17 @@ export default function PlacementTable({ page, setPage, pageSize, status, setSta
         open={showOutreachModal}
         onOpenChange={setShowOutreachModal}
         placement={outreachPlacement}
+      />
+
+      <PlacementDetailDrawer
+        open={showDetailDrawer}
+        onOpenChange={setShowDetailDrawer}
+        placement={drawerPlacement}
+        onEdit={handleEdit}
+        onDelete={handleDelete}
+        onAnalyzeFit={handleAnalyzeFit}
+        onMockInterview={handleMockInterview}
+        onOutreach={handleOutreach}
       />
     </div>
   );

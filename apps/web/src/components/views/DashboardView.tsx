@@ -25,6 +25,8 @@ import {
   ListTodo
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { navigateWithTransition } from "@/lib/viewTransition";
+import { useLocation } from "wouter";
 import { format, isToday, isWithinInterval, addDays } from "date-fns";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { toast } from "sonner";
@@ -46,8 +48,13 @@ interface DashboardData {
 
 export default function DashboardView() {
   const { user } = useAuth();
+  const [, setLocation] = useLocation();
   const queryClient = useQueryClient();
   const [showAddAppModal, setShowAddAppModal] = useState(false);
+
+  const goTo = (path: string) => {
+    navigateWithTransition(() => setLocation(path));
+  };
   const [showAddPlacementModal, setShowAddPlacementModal] = useState(false);
   const [showInsightsModal, setShowInsightsModal] = useState(false);
 
@@ -223,30 +230,44 @@ export default function DashboardView() {
         </div>
       </div>
 
-      {/* Action Center Banner */}
-      <div className="p-4 rounded-xl border border-border/80 bg-gradient-to-r from-[#5E6AD2]/10 via-bg-card to-bg-card flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs">
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-primary/20 border border-primary/30 flex items-center justify-center shrink-0">
-            <CheckCircle2 className="w-4 h-4 text-primary" />
+      {/* Action Center Banner (Linear Style Priority Widget) */}
+      <div className="p-4 rounded-xl border border-border/80 bg-gradient-to-r from-primary/15 via-bg-card to-bg-card flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xs">
+        <div className="flex items-center gap-3.5">
+          <div className="w-9 h-9 rounded-lg bg-primary/20 border border-primary/30 flex items-center justify-center shrink-0">
+            <CheckCircle2 className="w-5 h-5 text-primary" />
           </div>
           <div>
-            <h4 className="text-xs font-semibold text-text-main mb-0.5">Daily Routine Goal</h4>
-            <p className="text-[11px] text-text-muted">
+            <div className="flex items-center gap-2">
+              <h4 className="text-xs font-semibold text-text-main">Today's Focus: Routine & Deadlines</h4>
+              <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.2 rounded-full bg-warning/10 text-warning border border-warning/20">
+                {dashboardData.deadlinesTodayCount > 0 ? "Deadline Today" : "Active"}
+              </span>
+            </div>
+            <p className="text-[11px] text-text-muted mt-0.5">
               {totalTasksCount > 0 
-                ? `${completedTasksCount} of ${totalTasksCount} tasks completed (${completionPercentage}%) today` 
-                : "No daily tasks configured yet."}
+                ? `${completedTasksCount} of ${totalTasksCount} daily habits checked off (${completionPercentage}%) • ${dashboardData.interviewsThisWeek} interviews this week` 
+                : "No daily tasks configured yet. Keep your applications moving forward."}
             </p>
           </div>
         </div>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => window.history.pushState(null, "", "/dashboard?view=routine")}
-          className="text-xs font-medium h-8 px-3 border-border bg-bg-elevated/60 hover:bg-bg-elevated text-text-main flex items-center gap-1.5 cursor-pointer shrink-0"
-        >
-          <span>Open Routine</span>
-          <ArrowRight className="w-3 h-3 text-text-dim" />
-        </Button>
+        <div className="flex items-center gap-2 shrink-0">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => goTo("/dashboard?view=routine")}
+            className="text-xs font-medium h-8 px-3 border-border bg-bg-elevated hover:bg-bg-elevated/80 text-text-main cursor-pointer"
+          >
+            <span>Manage Habits</span>
+          </Button>
+          <Button
+            size="sm"
+            onClick={() => goTo("/placements")}
+            className="text-xs font-semibold h-8 px-3.5 bg-primary hover:bg-primary-hover text-white shadow-xs cursor-pointer"
+          >
+            <span>View Funnel</span>
+            <ArrowRight className="w-3 h-3 ml-1" />
+          </Button>
+        </div>
       </div>
 
       {/* Today's Focus Action Cards Grid */}
@@ -273,7 +294,7 @@ export default function DashboardView() {
               </p>
             </div>
             <Button
-              onClick={() => window.history.pushState(null, "", "/dashboard?view=calendar")}
+              onClick={() => goTo("/dashboard?view=calendar")}
               className="w-full mt-4 justify-between text-[11px] font-semibold h-8 border border-border bg-bg-elevated hover:bg-bg-elevated/80 text-text-main cursor-pointer"
             >
               <span>View Calendar</span>
@@ -301,7 +322,7 @@ export default function DashboardView() {
               </p>
             </div>
             <Button
-              onClick={() => window.history.pushState(null, "", "/dashboard?view=calendar")}
+              onClick={() => goTo("/dashboard?view=calendar")}
               className="w-full mt-4 justify-between text-[11px] font-semibold h-8 border border-border bg-bg-elevated hover:bg-bg-elevated/80 text-text-main cursor-pointer"
             >
               <span>View Schedule</span>
@@ -329,7 +350,7 @@ export default function DashboardView() {
               </p>
             </div>
             <Button
-              onClick={() => window.history.pushState(null, "", "/placements")}
+              onClick={() => goTo("/placements")}
               className="w-full mt-4 justify-between text-[11px] font-semibold h-8 border border-border bg-bg-elevated hover:bg-bg-elevated/80 text-text-main cursor-pointer"
             >
               <span>Review Offers</span>
