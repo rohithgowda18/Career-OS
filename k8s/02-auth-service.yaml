@@ -1,0 +1,45 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: auth-service
+  namespace: career-os
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: auth-service
+  template:
+    metadata:
+      labels:
+        app: auth-service
+    spec:
+      containers:
+        - name: auth-service
+          image: career-os-auth-service:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8081
+          env:
+            - name: EUREKA_SERVER_URL
+              value: "http://service-discovery:8761/eureka/"
+            - name: AUTH_DB_URL
+              value: "jdbc:postgresql://postgres-service:5432/event_tracker_db"
+            - name: DB_USERNAME
+              value: "postgres"
+            - name: DB_PASSWORD
+              value: "postgrespassword123"
+            - name: APP_JWT_SECRET
+              value: "your-64-character-minimum-super-secret-key-for-career-os-hs512-tokens!!"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: auth-service
+  namespace: career-os
+spec:
+  type: ClusterIP
+  selector:
+    app: auth-service
+  ports:
+    - port: 8081
+      targetPort: 8081

@@ -1,12 +1,10 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: backend-deployment
+  name: backend
   namespace: career-os
-  labels:
-    app: backend
 spec:
-  replicas: 2
+  replicas: 1
   selector:
     matchLabels:
       app: backend
@@ -21,38 +19,22 @@ spec:
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8085
-              name: http
-          envFrom:
-            - configMapRef:
-                name: career-os-config
-            - secretRef:
-                name: career-os-secrets
-          resources:
-            requests:
-              memory: "512Mi"
-              cpu: "250m"
-            limits:
-              memory: "1024Mi"
-              cpu: "1000m"
-          livenessProbe:
-            httpGet:
-              path: /actuator/health
-              port: 8085
-            initialDelaySeconds: 45
-            periodSeconds: 15
-            timeoutSeconds: 5
-          readinessProbe:
-            httpGet:
-              path: /actuator/health
-              port: 8085
-            initialDelaySeconds: 25
-            periodSeconds: 10
-            timeoutSeconds: 3
+          env:
+            - name: EUREKA_SERVER_URL
+              value: "http://service-discovery:8761/eureka/"
+            - name: DB_URL
+              value: "jdbc:postgresql://postgres-service:5432/event_tracker_db"
+            - name: DB_USERNAME
+              value: "postgres"
+            - name: DB_PASSWORD
+              value: "postgrespassword123"
+            - name: JWT_SECRET
+              value: "your-64-character-minimum-super-secret-key-for-career-os-hs512-tokens!!"
 ---
 apiVersion: v1
 kind: Service
 metadata:
-  name: backend-service
+  name: backend
   namespace: career-os
 spec:
   type: ClusterIP
@@ -61,4 +43,3 @@ spec:
   ports:
     - port: 8085
       targetPort: 8085
-      name: http

@@ -1,63 +1,51 @@
-# 🚀 Career OS Kubernetes Learning & Deployment Guide
+# 🎯 Career OS — Simplified Kubernetes Architecture
 
-This folder contains production-ready Kubernetes manifests designed to deploy the Career OS microservices platform into any local or cloud Kubernetes cluster.
+This setup contains only simple **`Deployment`** + **`Service`** pairs for each component.
 
----
-
-## 📂 Manifest Hierarchy
-
-| File | Resource Kind | Learning Concept |
-|---|---|---|
-| `00-namespace.yaml` | `Namespace` | Multi-tenancy & cluster isolation (`career-os`) |
-| `01-configmap.yaml` | `ConfigMap` | Decoupling application configs & internal service URLs |
-| `02-secret.yaml` | `Secret` | Securely injecting passwords, tokens, & API keys |
-| `03-postgres.yaml` | `StatefulSet`, `PVC`, `Service` | Stateful workloads, storage persistence, & ClusterIP discovery |
-| `04-backend.yaml` | `Deployment`, `Service` | Stateless replicas (x2), Liveness/Readiness probes, resource limits |
-| `05-web.yaml` | `Deployment`, `Service` | Serving single-page React frontend with high availability |
+No `StatefulSet`, no complex volume claims, no confusing storage classes.
 
 ---
 
-## ⚡ How to Deploy Step-by-Step
+## 📂 The Microservices + Database
 
-### 1. Build Container Images
-Before applying manifests, build your Docker images locally:
+| File | Component | Internal Port | Description |
+|---|---|---|---|
+| `00-namespace.yaml` | **Namespace** | - | Creates isolated `career-os` cluster namespace |
+| `00-postgres.yaml` | **PostgreSQL** | `5432` | Shared relational database (`event_tracker_db`) |
+| `01-service-discovery.yaml` | **Service Discovery** | `8761` | Eureka Registry |
+| `02-auth-service.yaml` | **Auth Service** | `8081` | Authentication & User Management |
+| `03-ai-extraction-service.yaml` | **AI Extraction** | `8082` | Gemini AI Parsing Service |
+| `04-backend.yaml` | **Core Backend** | `8085` | Placements, Events, Skills, Routines |
+| `05-api-gateway.yaml` | **API Gateway** | `8080` | Front-door router to all backend services |
+| `06-web.yaml` | **Web Frontend** | `5173` | React 19 Client Dashboard |
+
+---
+
+## 🚀 How to Run in Kubernetes
+
+### 1. Build your Docker images:
 ```bash
+docker build -t career-os-service-discovery:latest ./apps/service-discovery
+docker build -t career-os-auth-service:latest ./apps/auth-service
+docker build -t career-os-ai-extraction-service:latest ./apps/ai-extraction-service
 docker build -t career-os-backend:latest ./apps/backend
+docker build -t career-os-api-gateway:latest ./apps/api-gateway
 docker build -t career-os-web:latest ./apps/web
 ```
 
-### 2. Apply Manifests
-Run the following in sequence:
+### 2. Launch the entire stack:
 ```bash
 kubectl apply -f k8s/00-namespace.yaml
-kubectl apply -f k8s/01-configmap.yaml
-kubectl apply -f k8s/02-secret.yaml
-kubectl apply -f k8s/03-postgres.yaml
-kubectl apply -f k8s/04-backend.yaml
-kubectl apply -f k8s/05-web.yaml
+kubectl apply -f k8s/
 ```
 
-*(Or apply all at once: `kubectl apply -f k8s/`)*
-
-### 3. Verify Pods & Services
+### 3. Check status:
 ```bash
-# Check all resources running in the namespace:
-kubectl get all -n career-os
-
-# Stream logs from your Spring Boot backend:
-kubectl logs -f -l app=backend -n career-os
-
-# Forward frontend port to test in your browser (localhost:8080):
-kubectl port-forward svc/web-service 8080:80 -n career-os
+kubectl get pods -n career-os
 ```
 
----
-
-## 🎓 Key Kubernetes Concepts You Are Learning:
-
-1. **DNS Service Discovery**:
-   Inside Kubernetes, `backend` talks to PostgreSQL using `jdbc:postgresql://postgres-service:5432/event_tracker_db`. No hardcoded IPs needed—Kubernetes CoreDNS automatically resolves service names.
-2. **Health Probes**:
-   The `livenessProbe` and `readinessProbe` in `04-backend.yaml` automatically ping your Spring Boot `/actuator/health` endpoint. If a container hangs or dies, Kubernetes automatically restarts it.
-3. **Zero Data Loss**:
-   Even if the `postgres-0` pod is deleted, the `PersistentVolumeClaim` keeps the database files intact on your disk.
+### 4. Open in browser:
+To view your React frontend on `http://localhost:5173`:
+```bash
+kubectl port-forward svc/web 5173:5173 -n career-os
+```

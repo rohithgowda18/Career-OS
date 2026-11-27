@@ -1,0 +1,39 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ai-extraction-service
+  namespace: career-os
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ai-extraction-service
+  template:
+    metadata:
+      labels:
+        app: ai-extraction-service
+    spec:
+      containers:
+        - name: ai-extraction-service
+          image: career-os-ai-extraction-service:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8082
+          env:
+            - name: EUREKA_SERVER_URL
+              value: "http://service-discovery:8761/eureka/"
+            - name: GEMINI_API_KEY
+              value: "your-gemini-api-key"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ai-extraction-service
+  namespace: career-os
+spec:
+  type: ClusterIP
+  selector:
+    app: ai-extraction-service
+  ports:
+    - port: 8082
+      targetPort: 8082
