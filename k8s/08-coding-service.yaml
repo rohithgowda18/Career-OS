@@ -1,0 +1,43 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: coding-service
+  namespace: career-os
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: coding-service
+  template:
+    metadata:
+      labels:
+        app: coding-service
+    spec:
+      containers:
+        - name: coding-service
+          image: career-os-coding-service:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8083
+          env:
+            - name: CODING_DB_URL
+              value: "jdbc:postgresql://postgres-backend:5432/event_tracker_db"
+            - name: DB_USERNAME
+              value: "postgres"
+            - name: DB_PASSWORD
+              value: "postgres"
+            - name: EUREKA_SERVER_URL
+              value: "http://service-discovery:8761/eureka/"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: coding-service
+  namespace: career-os
+spec:
+  type: ClusterIP
+  selector:
+    app: coding-service
+  ports:
+    - port: 8083
+      targetPort: 8083

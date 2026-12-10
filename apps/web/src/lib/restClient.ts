@@ -1,4 +1,7 @@
 import axios from 'axios';
+import { offlineStore } from './offlineStore';
+import { localEngine } from './localEngine';
+import { tokenStorage } from './tokenStorage';
 
 // Single Unified Entry Point (API Gateway)
 const configuredApiUrl = import.meta.env.VITE_API_URL?.trim();
@@ -34,13 +37,16 @@ restClient.interceptors.request.use(
   (config) => {
     // All routes (/api/auth, /api/applications, etc.) flow transparently through the API Gateway
     if (typeof window !== 'undefined') {
-      const token = localStorage.getItem('token');
+      const token = tokenStorage.getToken();
       if (token) {
         config.headers.Authorization = `Bearer ${token}`;
       }
     }
     // Attach start timestamp for latency profiling
     (config as any)._startTime = performance.now();
+    if (localEngine.isLocalMode()) {
+      config.adapter = async (cfg) => localEngine.handleRequest(cfg);
+    }
     return config;
   },
   (error) => {
@@ -74,12 +80,15 @@ restClient.interceptors.response.use(
   (response) => {
     logEndpointLatency(response.config, response.status);
 
-    if (typeof response.data === 'string' && response.data.trim().startsWith('<!DOCTYPE')) {
-      return Promise.reject({
-        message: 'Backend returned an HTML page instead of JSON. You may need to log in again.',
-        response,
-        status: 401
-      });
+    if (typeof response.data === 'string') {
+      const trimmed = response.data.trim().toLowerCase();
+      if (trimmed.startsWith('<!doctype') || trimmed.startsWith('<html')) {
+        return Promise.reject({
+          message: 'Backend returned an HTML page instead of JSON. You may need to log in again.',
+          response,
+          status: 401
+        });
+      }
     }
     return response;
   },
@@ -89,8 +98,11 @@ restClient.interceptors.response.use(
     }
 
     if (error.response?.status === 401) {
-      localStorage.removeItem('token');
-      window.location.href = '/login';
+      await tokenStorage.clearTokenAsync();
+      const requestUrl = error.config?.url || '';
+      if (window.location.pathname !== '/login' && !requestUrl.includes('/api/auth/login')) {
+        window.location.href = '/login';
+      }
     }
 
     if (error.response?.data) {
@@ -98,9 +110,37 @@ restClient.interceptors.response.use(
       error.message =
         typeof responseData === 'string'
           ? responseData
-          : responseData.message || Object.values(responseData).find(value => typeof value === 'string') || error.message;
-    } else if (error.code === 'ERR_NETWORK') {
-      error.message = 'Unable to reach the API Gateway. Check VITE_API_URL and Gateway CORS settings.';
+          : (typeof responseData === 'object' && responseData !== null
+              ? responseData.message || Object.values(responseData).find(value => typeof value === 'string')
+              : null) || error.message;
+    } else if (error.code === 'ERR_NETWORK' || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+      const method = (error.config?.method || 'GET').toUpperCase();
+      const url = error.config?.url || '';
+      const isWrite = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method);
+      const isAuth = url.includes('/api/auth/');
+
+      if (isWrite && !isAuth && error.config) {
+        await offlineStore.enqueueMutation(error.config);
+        const parsedData =
+          typeof error.config.data === 'string'
+            ? (() => {
+                try {
+                  return JSON.parse(error.config.data);
+                } catch {
+                  return {};
+                }
+              })()
+            : error.config.data || {};
+        return {
+          data: { ...parsedData, offlineQueued: true },
+          status: 202,
+          statusText: 'Accepted (Offline Queued)',
+          headers: {},
+          config: error.config,
+        };
+      }
+
+      error.message = 'Offline or unable to reach the API Gateway.';
     }
 
     return Promise.reject(error);

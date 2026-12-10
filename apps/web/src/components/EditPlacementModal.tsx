@@ -29,7 +29,7 @@ import { placementsApi } from "@/lib/api/placementsApi";
 import { toast } from "sonner";
 import { Loader2, Calendar as CalendarIcon } from "lucide-react";
 import { format } from "date-fns";
-import { cn, formatDateForBackend } from "@/lib/utils";
+import { cn, formatDateForBackend, parseSafeDate } from "@/lib/utils";
 
 interface EditPlacementModalProps {
   open: boolean;
@@ -68,8 +68,8 @@ export default function EditPlacementModal({ open, onOpenChange, placementId, in
         stipend: initialData.stipend || "",
         ctc: initialData.ctc || "",
         applicationLink: initialData.applicationLink || "",
-        assessmentDate: initialData.assessmentDate ? new Date(initialData.assessmentDate) : undefined,
-        interviewDate: initialData.interviewDate ? new Date(initialData.interviewDate) : undefined,
+        assessmentDate: parseSafeDate(initialData.assessmentDate) ?? undefined,
+        interviewDate: parseSafeDate(initialData.interviewDate) ?? undefined,
         status: initialData.status || "APPLIED",
       });
     }

@@ -23,7 +23,11 @@ spec:
             - name: EUREKA_SERVER_URL
               value: "http://service-discovery:8761/eureka/"
             - name: GEMINI_API_KEY
-              value: "your-gemini-api-key"
+              valueFrom:
+                secretKeyRef:
+                  name: gemini-secret
+                  key: GEMINI_API_KEY
+                  optional: true
 ---
 apiVersion: v1
 kind: Service

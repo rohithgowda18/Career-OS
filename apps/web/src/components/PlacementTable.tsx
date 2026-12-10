@@ -29,7 +29,7 @@ import OutreachModal from "@/components/OutreachModal";
 import PlacementDetailDrawer from "@/components/PlacementDetailDrawer";
 import PlacementCard from "@/components/PlacementCard";
 import EmptyState from "@/components/ui/EmptyState";
-import { cn } from "@/lib/utils";
+import { cn, formatSafeDate } from "@/lib/utils";
 import { toast } from "sonner";
 import { useTheme } from "@/contexts/ThemeContext";
 import { Badge } from "@/components/ui/badge";
@@ -148,8 +148,8 @@ export default function PlacementTable({ page, setPage, pageSize, status, setSta
     currentPage: 0,
   };
 
-  const placements = data.content || [];
-  const totalPages = data.totalPages;
+  const placements = Array.isArray(data.content) ? data.content : [];
+  const totalPages = Number(data.totalPages) || 0;
 
   const getPageNumbers = () => {
     const pages: (number | string)[] = [];
@@ -293,7 +293,7 @@ export default function PlacementTable({ page, setPage, pageSize, status, setSta
                           ? "green"
                           : p.status === "REJECTED"
                           ? "red"
-                          : p.status.includes("SCHEDULED") || p.status.includes("COMPLETED")
+                          : (p.status || "").includes("SCHEDULED") || (p.status || "").includes("COMPLETED")
                           ? "orange"
                           : "blue"
                       }
@@ -304,20 +304,20 @@ export default function PlacementTable({ page, setPage, pageSize, status, setSta
                   </td>
 
                   <td className="p-3 text-xs text-text-muted">
-                    {p.assessmentDate ? (
+                    {formatSafeDate(p.assessmentDate, "MMM dd") ? (
                       <span className="flex items-center gap-1">
                         <Calendar className="w-3.5 h-3.5 text-warning shrink-0" />
-                        {format(new Date(p.assessmentDate), "MMM dd")}
+                        {formatSafeDate(p.assessmentDate, "MMM dd")}
                       </span>
                     ) : (
                       <span className="text-text-dim/40">-</span>
                     )}
                   </td>
                   <td className="p-3 text-xs text-text-muted">
-                    {p.interviewDate ? (
+                    {formatSafeDate(p.interviewDate, "MMM dd") ? (
                       <span className="flex items-center gap-1">
                         <Calendar className="w-3.5 h-3.5 text-success shrink-0" />
-                        {format(new Date(p.interviewDate), "MMM dd")}
+                        {formatSafeDate(p.interviewDate, "MMM dd")}
                       </span>
                     ) : (
                       <span className="text-text-dim/40">-</span>

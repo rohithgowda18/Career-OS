@@ -62,7 +62,10 @@ public class PlacementController {
                         role = p.getRole();
                     }
                 }
-            } catch (Exception ignored) {
+            } catch (NumberFormatException e) {
+                log.warn("Invalid placementId '{}' provided for outreach: {}", pIdObj, e.getMessage());
+            } catch (Exception e) {
+                log.warn("Failed to resolve placementId '{}' for outreach", pIdObj, e);
             }
         }
 
@@ -110,7 +113,10 @@ public class PlacementController {
                         role = p.getRole();
                     }
                 }
-            } catch (Exception ignored) {
+            } catch (NumberFormatException e) {
+                log.warn("Invalid placementId '{}' provided for mock interview: {}", pIdObj, e.getMessage());
+            } catch (Exception e) {
+                log.warn("Failed to resolve placementId '{}' for mock interview", pIdObj, e);
             }
         }
 
@@ -143,7 +149,10 @@ public class PlacementController {
                         role = p.getRole();
                     }
                 }
-            } catch (Exception ignored) {
+            } catch (NumberFormatException e) {
+                log.warn("Invalid placementId '{}' provided for outreach: {}", pIdObj, e.getMessage());
+            } catch (Exception e) {
+                log.warn("Failed to resolve placementId '{}' for outreach", pIdObj, e);
             }
         }
 

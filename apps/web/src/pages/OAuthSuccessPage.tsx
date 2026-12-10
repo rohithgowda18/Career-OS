@@ -21,6 +21,9 @@ export default function OAuthSuccessPage() {
         }
         window.opener.postMessage({ type: "OAUTH_SUCCESS", token }, window.location.origin);
         window.close();
+      } else if (/Android/i.test(navigator.userAgent)) {
+        // Native Capacitor Chrome Custom Tab fallback: hand token back via custom URL scheme
+        window.location.replace(`careeros://oauth-success?token=${encodeURIComponent(token)}`);
       } else {
         if (import.meta.env.DEV) {
           console.error("[Debug OAuth] No parent window found. Popup communication failed.");

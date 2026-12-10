@@ -15,7 +15,7 @@ import { useMemo, useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import AddApplicationModal from "@/components/AddApplicationModal";
 import ApplicationCard from "@/components/ApplicationCard";
-import { cn } from "@/lib/utils";
+import { cn, parseSafeDate } from "@/lib/utils";
 import { format } from "date-fns";
 import { useTheme } from "@/contexts/ThemeContext";
 import { Badge } from "@/components/ui/badge";
@@ -113,9 +113,9 @@ export default function KanbanView() {
     totalElements: 0,
     totalPages: 0,
   };
-  const applications = applicationsData.content as Application[] || [];
-  const totalElements = applicationsData.totalElements || 0;
-  const totalPages = applicationsData.totalPages || 0;
+  const applications = Array.isArray(applicationsData.content) ? (applicationsData.content as Application[]) : [];
+  const totalElements = Number(applicationsData.totalElements) || 0;
+  const totalPages = Number(applicationsData.totalPages) || 0;
 
   const getPageNumbers = () => {
     const pages: (number | string)[] = [];
@@ -292,7 +292,7 @@ export default function KanbanView() {
                 </thead>
                 <tbody className="divide-y divide-border/60">
                   {applications.map((app: any) => {
-                    const dl = app.deadline ? new Date(app.deadline) : null;
+                    const dl = parseSafeDate(app.deadline);
                     const isUrgent = dl && dl.getTime() - Date.now() < 3 * 24 * 60 * 60 * 1000;
                     
                     return (

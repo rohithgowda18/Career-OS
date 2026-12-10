@@ -74,10 +74,11 @@ export default function RoutineView() {
   });
 
   // Fetch routines
-  const { data: routines = [], isLoading: isLoadingRoutines } = useQuery({
+  const { data: rawRoutines, isLoading: isLoadingRoutines } = useQuery({
     queryKey: ["routines"],
     queryFn: routineApi.list,
   });
+  const routines = Array.isArray(rawRoutines) ? rawRoutines : [];
 
   // Fetch reports
   const { data: report, isLoading: isLoadingReports } = useQuery({
@@ -160,7 +161,10 @@ export default function RoutineView() {
   const totalCount = routines.length;
   const todayProgressPercentage = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
 
-  const weeklyCompletion = report?.weeklyCompletion || {};
+  const weeklyCompletion =
+    report?.weeklyCompletion && typeof report.weeklyCompletion === "object"
+      ? report.weeklyCompletion
+      : {};
   const weeklyAverage = report?.weeklyAverage || 0;
   const currentStreak = report?.currentStreak || 0;
   const longestStreak = report?.longestStreak || 0;

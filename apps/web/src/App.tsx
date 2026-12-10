@@ -9,6 +9,8 @@ import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import axios from "axios";
 import { BACKEND_URL } from "@/lib/restClient";
+import { tokenStorage } from "@/lib/tokenStorage";
+import { localEngine } from "@/lib/localEngine";
 
 // Lazy load route pages to improve load performance
 const LandingPage = React.lazy(() => import("./pages/LandingPage"));
@@ -50,7 +52,7 @@ function Router() {
   }, [location, isAuthenticated, loading, setLocation]);
 
   if (loading) {
-    const hasToken = typeof window !== "undefined" && !!localStorage.getItem("token");
+    const hasToken = typeof window !== "undefined" && !!tokenStorage.getToken();
     
     if (hasToken) {
       if (!isBackendReady) {
@@ -155,6 +157,9 @@ function Router() {
 function App() {
   // Fire-and-forget background warm-up request to Render backend on app initial load
   useEffect(() => {
+    if (localEngine.isLocalMode()) {
+      return;
+    }
     if (import.meta.env.DEV) {
       console.log(`[Performance] App initialized: ${Math.round(performance.now())}ms`);
     }

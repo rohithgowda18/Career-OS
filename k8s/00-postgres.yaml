@@ -1,20 +1,63 @@
+# Database 1: Auth Service Database (career_os_auth_db)
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: postgres
+  name: postgres-auth
   namespace: career-os
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: postgres
+      app: postgres-auth
   template:
     metadata:
       labels:
-        app: postgres
+        app: postgres-auth
     spec:
       containers:
-        - name: postgres
+        - name: postgres-auth
+          image: postgres:15-alpine
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_DB
+              value: "career_os_auth_db"
+            - name: POSTGRES_USER
+              value: "postgres"
+            - name: POSTGRES_PASSWORD
+              value: "postgrespassword123"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres-auth
+  namespace: career-os
+spec:
+  type: ClusterIP
+  selector:
+    app: postgres-auth
+  ports:
+    - port: 5432
+      targetPort: 5432
+---
+# Database 2: Core Backend Database (event_tracker_db)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres-backend
+  namespace: career-os
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres-backend
+  template:
+    metadata:
+      labels:
+        app: postgres-backend
+    spec:
+      containers:
+        - name: postgres-backend
           image: postgres:15-alpine
           ports:
             - containerPort: 5432
@@ -29,12 +72,12 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: postgres-service
+  name: postgres-backend
   namespace: career-os
 spec:
   type: ClusterIP
   selector:
-    app: postgres
+    app: postgres-backend
   ports:
     - port: 5432
       targetPort: 5432

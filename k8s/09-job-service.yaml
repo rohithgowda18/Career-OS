@@ -1,0 +1,43 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: job-service
+  namespace: career-os
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: job-service
+  template:
+    metadata:
+      labels:
+        app: job-service
+    spec:
+      containers:
+        - name: job-service
+          image: career-os-job-service:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8084
+          env:
+            - name: JOB_DB_URL
+              value: "jdbc:postgresql://postgres-backend:5432/event_tracker_db"
+            - name: DB_USERNAME
+              value: "postgres"
+            - name: DB_PASSWORD
+              value: "postgres"
+            - name: EUREKA_SERVER_URL
+              value: "http://service-discovery:8761/eureka/"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: job-service
+  namespace: career-os
+spec:
+  type: ClusterIP
+  selector:
+    app: job-service
+  ports:
+    - port: 8084
+      targetPort: 8084

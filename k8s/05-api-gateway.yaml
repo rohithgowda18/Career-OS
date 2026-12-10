@@ -22,6 +22,8 @@ spec:
           env:
             - name: EUREKA_SERVER_URL
               value: "http://service-discovery:8761/eureka/"
+            - name: JWT_SECRET
+              value: "your-64-character-minimum-super-secret-key-for-career-os-hs512-tokens!!"
 ---
 apiVersion: v1
 kind: Service

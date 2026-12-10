@@ -40,7 +40,7 @@ export default function SkillTable({ page, setPage, pageSize, search }: SkillTab
     queryFn: () => skillsApi.list({ page: 0, size: 1000, search }),
   });
 
-  const skills = skillsQuery.data?.content || [];
+  const skills = Array.isArray(skillsQuery.data?.content) ? skillsQuery.data.content : [];
 
   const groupedSkills = useMemo(() => {
     const groups: Record<string, any[]> = {};
@@ -49,15 +49,11 @@ export default function SkillTable({ page, setPage, pageSize, search }: SkillTab
     });
 
     skills.forEach((s: any) => {
-      if (groups[s.category]) {
-        groups[s.category].push(s);
-      } else {
-        // Fallback fallback
-        if (!groups[s.category]) {
-          groups[s.category] = [];
-        }
-        groups[s.category].push(s);
+      const catKey = s?.category || "OTHER";
+      if (!groups[catKey]) {
+        groups[catKey] = [];
       }
+      groups[catKey].push(s);
     });
 
     return groups;
@@ -138,7 +134,7 @@ export default function SkillTable({ page, setPage, pageSize, search }: SkillTab
                             : "bg-blue-500"
                         )}
                       />
-                      {s.level.toLowerCase()}
+                      {(s.level || "BEGINNER").toLowerCase()}
                     </span>
                   </div>
                 ))}

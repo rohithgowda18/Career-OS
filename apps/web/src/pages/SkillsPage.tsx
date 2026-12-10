@@ -32,7 +32,7 @@ export default function SkillsPage() {
     queryFn: () => skillsApi.list({ page: 0, size: 1000 }),
   });
 
-  const skills = allSkillsQuery.data?.content || [];
+  const skills = Array.isArray(allSkillsQuery.data?.content) ? allSkillsQuery.data.content : [];
 
   const stats = {
     total: skills.length,

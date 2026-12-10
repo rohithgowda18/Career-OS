@@ -76,22 +76,45 @@ export default function AnalyticsDashboard() {
   }
 
   // Event Analytics Data Mapping
-  const {
-    summary = { totalApplications: 0, accepted: 0, rejected: 0, underReview: 0, overallAcceptanceRate: 0 },
-    statusDistribution = {},
-    conversionRates = {},
-  } = applicationsAnalyticsQuery.data || {};
+  const rawAppAnalytics =
+    applicationsAnalyticsQuery.data && typeof applicationsAnalyticsQuery.data === "object"
+      ? applicationsAnalyticsQuery.data
+      : {};
+  const summary = {
+    totalApplications: 0,
+    accepted: 0,
+    rejected: 0,
+    underReview: 0,
+    overallAcceptanceRate: 0,
+    ...(rawAppAnalytics.summary && typeof rawAppAnalytics.summary === "object" ? rawAppAnalytics.summary : {}),
+  };
+  const statusDistribution =
+    rawAppAnalytics.statusDistribution && typeof rawAppAnalytics.statusDistribution === "object"
+      ? rawAppAnalytics.statusDistribution
+      : {};
+  const conversionRates =
+    rawAppAnalytics.conversionRates && typeof rawAppAnalytics.conversionRates === "object"
+      ? rawAppAnalytics.conversionRates
+      : {};
 
   const acceptanceRateChartData = Object.entries(conversionRates).map(([type, data]: any) => ({
-    type, rate: data.rate, total: data.total, accepted: data.accepted,
+    type,
+    rate: data?.rate ?? 0,
+    total: data?.total ?? 0,
+    accepted: data?.accepted ?? 0,
   }));
 
   const statusDistributionArray = Object.entries(statusDistribution).map(([status, count]: any) => ({
-    status, count,
+    status,
+    count: count ?? 0,
   }));
 
   // Placement Analytics Data Mapping
-  const pData = placementAnalyticsQuery.data || {
+  const rawPlacementAnalytics =
+    placementAnalyticsQuery.data && typeof placementAnalyticsQuery.data === "object"
+      ? placementAnalyticsQuery.data
+      : {};
+  const pData = {
     totalPlacements: 0,
     saved: 0,
     applied: 0,
@@ -106,14 +129,18 @@ export default function AnalyticsDashboard() {
     assessmentConversion: 0,
     interviewConversion: 0,
     offerConversion: 0,
-    statusDistribution: {},
+    ...rawPlacementAnalytics,
+    statusDistribution:
+      rawPlacementAnalytics.statusDistribution && typeof rawPlacementAnalytics.statusDistribution === "object"
+        ? rawPlacementAnalytics.statusDistribution
+        : {},
   };
 
-  const placementStatusDistArray = Object.entries(pData.statusDistribution || {}).map(([status, count]: any) => ({
-    status, count,
+  const placementStatusDistArray = Object.entries(pData.statusDistribution).map(([status, count]: any) => ({
+    status, count: count ?? 0,
   }));
 
-  const placementTrends = placementTrendsQuery.data || [];
+  const placementTrends = Array.isArray(placementTrendsQuery.data) ? placementTrendsQuery.data : [];
 
   return (
     <div className="space-y-6 animate-in fade-in duration-300">

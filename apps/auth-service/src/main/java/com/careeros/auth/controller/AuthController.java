@@ -1,5 +1,6 @@
 package com.careeros.auth.controller;
 
+import com.careeros.auth.config.RabbitMQConfig;
 import com.careeros.auth.dto.AuthDTO.LoginRequest;
 import com.careeros.auth.dto.AuthDTO.RegisterRequest;
 import com.careeros.auth.dto.AuthDTO.AuthResponse;
@@ -11,6 +12,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -31,6 +33,7 @@ public class AuthController {
     private final UserService userService;
     private final JwtTokenProvider tokenProvider;
     private final PasswordEncoder passwordEncoder;
+    private final RabbitTemplate rabbitTemplate;
 
     @PostMapping("/register")
     public ResponseEntity<?> register(@Valid @RequestBody RegisterRequest request) {
@@ -39,6 +42,21 @@ public class AuthController {
                 request.getPassword(),
                 request.getDisplayName()
         );
+
+        try {
+            rabbitTemplate.convertAndSend(
+                    RabbitMQConfig.EVENTS_EXCHANGE,
+                    RabbitMQConfig.USER_REGISTERED_ROUTING_KEY,
+                    Map.of(
+                            "userId", user.getId(),
+                            "email", user.getEmail(),
+                            "displayName", user.getDisplayName() != null ? user.getDisplayName() : ""
+                    )
+            );
+            log.info("[Async RabbitMQ] Published user.registered event for userId={}", user.getId());
+        } catch (Exception e) {
+            log.warn("[Async RabbitMQ] Could not publish user.registered event (continuing gracefully): {}", e.getMessage());
+        }
 
         String token = tokenProvider.generateToken(user.getId(), user.getEmail());
 

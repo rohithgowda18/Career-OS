@@ -10,6 +10,7 @@ import com.eventtracker.repository.RoutineCompletionRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,11 +20,13 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.time.DayOfWeek;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.*;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional
@@ -213,13 +216,15 @@ public class RoutineService {
         String latestRepo = null;
         int leetcodeSolvedToday = 0;
 
-        if (githubUsername != null && !githubUsername.trim().isEmpty()) {
-            String cleanUser = githubUsername.trim().replaceAll("^@|https?://github.com/", "").replace("/", "");
-            try {
-                HttpClient client = HttpClient.newBuilder()
-                        .connectTimeout(Duration.ofSeconds(5))
-                        .build();
+        HttpClient client = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(5))
+                .build();
+        ObjectMapper mapper = new ObjectMapper();
+        LocalDate todayUtc = LocalDate.now(ZoneOffset.UTC);
 
+        if (githubUsername != null && !githubUsername.trim().isEmpty()) {
+            String cleanUser = githubUsername.trim().replaceAll("^@|https?://github\\.com/", "").replace("/", "");
+            try {
                 HttpRequest request = HttpRequest.newBuilder()
                         .uri(URI.create("https://api.github.com/users/" + cleanUser + "/events/public?per_page=15"))
                         .timeout(Duration.ofSeconds(6))
@@ -230,10 +235,8 @@ public class RoutineService {
 
                 HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
                 if (response.statusCode() == 200) {
-                    ObjectMapper mapper = new ObjectMapper();
                     JsonNode events = mapper.readTree(response.body());
                     if (events.isArray()) {
-                        LocalDate todayUtc = LocalDate.now(ZoneOffset.UTC);
                         for (JsonNode ev : events) {
                             String createdAtStr = ev.path("created_at").asText("");
                             if (!createdAtStr.isEmpty() && createdAtStr.length() >= 10) {
@@ -247,8 +250,58 @@ public class RoutineService {
                             }
                         }
                     }
+                } else {
+                    log.warn("GitHub activity sync for '{}' returned status {}", cleanUser, response.statusCode());
                 }
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                log.warn("Failed to sync GitHub activity for '{}': {}", cleanUser, e.getMessage());
+            }
+        }
+
+        if (leetcodeUsername != null && !leetcodeUsername.trim().isEmpty()) {
+            String cleanLcUser = leetcodeUsername.trim()
+                    .replaceAll("^@|https?://(www\\.)?leetcode\\.com/(u/)?", "")
+                    .replace("/", "");
+            try {
+                String graphqlBody = mapper.writeValueAsString(Map.of(
+                        "query", "query recentAcSubmissions($username: String!, $limit: Int!) { recentAcSubmissionList(username: $username, limit: $limit) { titleSlug timestamp } }",
+                        "variables", Map.of("username", cleanLcUser, "limit", 20)
+                ));
+                HttpRequest lcRequest = HttpRequest.newBuilder()
+                        .uri(URI.create("https://leetcode.com/graphql"))
+                        .timeout(Duration.ofSeconds(6))
+                        .header("User-Agent", "Career-OS")
+                        .header("Content-Type", "application/json")
+                        .header("Referer", "https://leetcode.com")
+                        .POST(HttpRequest.BodyPublishers.ofString(graphqlBody))
+                        .build();
+
+                HttpResponse<String> lcResponse = client.send(lcRequest, HttpResponse.BodyHandlers.ofString());
+                if (lcResponse.statusCode() == 200) {
+                    JsonNode submissions = mapper.readTree(lcResponse.body())
+                            .path("data")
+                            .path("recentAcSubmissionList");
+                    if (submissions.isArray()) {
+                        Set<String> solvedSlugs = new HashSet<>();
+                        for (JsonNode sub : submissions) {
+                            long epochSec = sub.path("timestamp").asLong(0L);
+                            if (epochSec > 0) {
+                                LocalDate subDate = Instant.ofEpochSecond(epochSec).atZone(ZoneOffset.UTC).toLocalDate();
+                                if (subDate.equals(todayUtc) || subDate.equals(todayUtc.minusDays(1))) {
+                                    String slug = sub.path("titleSlug").asText("");
+                                    if (!slug.isEmpty()) {
+                                        solvedSlugs.add(slug);
+                                    }
+                                }
+                            }
+                        }
+                        leetcodeSolvedToday = solvedSlugs.size();
+                    }
+                } else {
+                    log.warn("LeetCode activity sync for '{}' returned status {}", cleanLcUser, lcResponse.statusCode());
+                }
+            } catch (Exception e) {
+                log.warn("Failed to sync LeetCode activity for '{}': {}", cleanLcUser, e.getMessage());
             }
         }
 

@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { cn } from "@/lib/utils";
+import { cn, formatSafeDate } from "@/lib/utils";
 import { toast } from "sonner";
 import {
   Briefcase,
@@ -199,9 +199,7 @@ export default function PlacementDetailDrawer({
                   <Calendar className="w-3 h-3 text-amber-400" /> Assessment
                 </span>
                 <p className="text-xs font-medium text-[#F7F8F8]">
-                  {placement.assessmentDate
-                    ? format(new Date(placement.assessmentDate), "MMM dd, yyyy")
-                    : "Not scheduled"}
+                  {formatSafeDate(placement.assessmentDate, "MMM dd, yyyy", "Not scheduled")}
                 </p>
               </div>
 
@@ -210,9 +208,7 @@ export default function PlacementDetailDrawer({
                   <Calendar className="w-3 h-3 text-emerald-400" /> Interview
                 </span>
                 <p className="text-xs font-medium text-[#F7F8F8]">
-                  {placement.interviewDate
-                    ? format(new Date(placement.interviewDate), "MMM dd, yyyy")
-                    : "Not scheduled"}
+                  {formatSafeDate(placement.interviewDate, "MMM dd, yyyy", "Not scheduled")}
                 </p>
               </div>
             </div>

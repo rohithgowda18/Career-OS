@@ -4,6 +4,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { authApi } from "@/lib/api/authApi";
 import axios from "axios";
 import { BACKEND_URL } from "@/lib/restClient";
+import { offlineStore } from "@/lib/offlineStore";
+import { localEngine } from "@/lib/localEngine";
+import { tokenStorage } from "@/lib/tokenStorage";
 
 interface AuthContextType {
   user: any;
@@ -28,8 +31,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [, setLocation] = useLocation();
   const [token, setTokenState] = useState<string | null>(() => {
     if (typeof window !== "undefined") {
-      const foundToken = localStorage.getItem("token");
-      return foundToken;
+      return tokenStorage.getToken();
     }
     return null;
   });
@@ -47,8 +49,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setPollTrigger(prev => prev + 1);
   }, []);
 
+  const isLocalMode = localEngine.isLocalMode();
+
   // Centralized background backend readiness checking with fixed 3s retry polling and strict lifecycle aborts
   useEffect(() => {
+    if (isLocalMode) {
+      setIsBackendReady(true);
+      setIsInitializing(false);
+      return;
+    }
     let active = true;
     let timeoutId: any;
     let inFlight = false;
@@ -103,14 +112,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       clearTimeout(timeoutId);
       abortController.abort();
     };
-  }, [pollTrigger]);
+  }, [pollTrigger, isLocalMode]);
+
+  const cachedUser = useMemo(() => {
+    const cached = offlineStore.getCachedUserSync();
+    return cached && typeof cached === "object" && (cached.id || cached.email) ? cached : null;
+  }, []);
+  const isOfflineWithSession = typeof navigator !== "undefined" && !navigator.onLine && !!token && !!cachedUser;
 
   const meQuery = useQuery({
     queryKey: ['auth', 'me'],
     queryFn: authApi.me,
-    enabled: !!token && isBackendReady,
+    enabled: !!token && (isBackendReady || isLocalMode),
     retry: false,
     refetchOnWindowFocus: false,
+    initialData: isLocalMode ? localEngine.getLocalUser() : (cachedUser ?? undefined),
   });
 
   const isAuthTransientError = useMemo(() => {
@@ -125,31 +141,37 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!token) {
+      offlineStore.setCachedUser(null);
+      setIsInitializing(false);
+    } else if (isOfflineWithSession) {
       setIsInitializing(false);
     } else if (isBackendReady) {
       if (meQuery.isSuccess) {
+        offlineStore.setCachedUser(meQuery.data);
         setIsInitializing(false);
       } else if (meQuery.isError) {
         if (!isAuthTransientError) {
-          localStorage.removeItem("token");
+          tokenStorage.clearToken();
+          offlineStore.setCachedUser(null);
           setTokenState(null);
           setIsInitializing(false);
         }
       }
     }
-  }, [token, isBackendReady, meQuery.isSuccess, meQuery.isError, isAuthTransientError]);
+  }, [token, isOfflineWithSession, isBackendReady, meQuery.isSuccess, meQuery.isError, meQuery.data, isAuthTransientError]);
 
   const setToken = useCallback((newToken: string | null) => {
-    if (newToken) {
-      localStorage.setItem("token", newToken);
-    } else {
-      localStorage.removeItem("token");
+    tokenStorage.setToken(newToken);
+    if (!newToken) {
+      offlineStore.setCachedUser(null);
     }
     setTokenState(newToken);
   }, []);
 
-  const logout = useCallback(() => {
-    localStorage.removeItem("token");
+  const logout = useCallback(async () => {
+    localEngine.disableLocalMode();
+    await tokenStorage.clearTokenAsync();
+    offlineStore.setCachedUser(null);
     setTokenState(null);
     queryClient.clear();
     setLocation("/login");

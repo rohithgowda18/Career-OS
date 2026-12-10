@@ -9,6 +9,8 @@ const AnalyticsDashboard = React.lazy(() => import("@/components/AnalyticsDashbo
 const ApplicationProfileForm = React.lazy(() => import("@/components/ApplicationProfileForm"));
 const SkillsPage = React.lazy(() => import("./SkillsPage"));
 const RoutineView = React.lazy(() => import("@/components/views/RoutineView"));
+const CodingView = React.lazy(() => import("@/components/views/CodingView"));
+const JobsView = React.lazy(() => import("@/components/views/JobsView"));
 import DashboardLayout from "@/components/DashboardLayout";
 import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
@@ -54,6 +56,12 @@ export default function Home() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!loading && !user) {
+      setLocation("/login");
+    }
+  }, [loading, user, setLocation]);
+
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-bg-main">
@@ -62,13 +70,12 @@ export default function Home() {
     );
   }
 
-  if (!loading && !user) {
-    setLocation("/login");
+  if (!user) {
     return null;
   }
 
   const rawView = (searchParams.get("view") || "dashboard").toLowerCase().split("?")[0];
-  const validViews = ["dashboard", "kanban", "calendar", "analytics", "skills", "routine", "profile"];
+  const validViews = ["dashboard", "kanban", "calendar", "analytics", "skills", "routine", "coding", "jobs", "profile"];
   const currentView = (validViews.includes(rawView) ? rawView : "dashboard") as
     | "dashboard"
     | "kanban"
@@ -76,6 +83,8 @@ export default function Home() {
     | "analytics"
     | "skills"
     | "routine"
+    | "coding"
+    | "jobs"
     | "profile";
 
   return (
@@ -95,6 +104,8 @@ export default function Home() {
         {currentView === "analytics" && <AnalyticsDashboard />}
         {currentView === "skills" && <SkillsPage />}
         {currentView === "routine" && <RoutineView />}
+        {currentView === "coding" && <CodingView />}
+        {currentView === "jobs" && <JobsView />}
         {currentView === "profile" && <ApplicationProfileForm />}
       </Suspense>
     </DashboardLayout>

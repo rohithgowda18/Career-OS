@@ -1,6 +1,18 @@
 services:
-  # 1. Database (Shared event_tracker_db)
-  db:
+  # 1. Auth Database
+  postgres-auth:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: auth_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata_auth:/var/lib/postgresql/data
+
+  # 2. Backend Database
+  postgres-backend:
     image: postgres:15-alpine
     environment:
       POSTGRES_DB: event_tracker_db
@@ -9,34 +21,47 @@ services:
     ports:
       - "5432:5432"
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - pgdata_backend:/var/lib/postgresql/data
 
-  # 2. Service Discovery (Eureka)
+  # 3. RabbitMQ Message Broker
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+
+  # 4. Service Discovery (Eureka)
   service-discovery:
     build: ./apps/service-discovery
     ports:
       - "8761:8761"
 
-  # 3. Auth Service
+  # 5. Auth Service
   auth-service:
     build: ./apps/auth-service
     ports:
       - "8081:8081"
     depends_on:
-      - db
+      - postgres-auth
+      - rabbitmq
       - service-discovery
     environment:
-      - AUTH_DB_URL=jdbc:postgresql://db:5432/event_tracker_db
+      - AUTH_DB_URL=jdbc:postgresql://postgres-auth:5432/auth_db
       - DB_USERNAME=postgres
       - DB_PASSWORD=${DB_PASSWORD:-postgres}
       - EUREKA_SERVER_URL=http://service-discovery:8761/eureka/
+      - JWT_SECRET=${JWT_SECRET}
       - APP_JWT_SECRET=${JWT_SECRET}
+      - RABBITMQ_HOST=rabbitmq
+      - RABBITMQ_AMQP_PORT=5672
+      - RABBITMQ_USERNAME=guest
+      - RABBITMQ_PASSWORD=guest
       - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}
       - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET}
       - GITHUB_CLIENT_ID=${GITHUB_CLIENT_ID}
       - GITHUB_CLIENT_SECRET=${GITHUB_CLIENT_SECRET}
 
-  # 4. AI Extraction Service
+  # 6. AI Extraction Service
   ai-extraction-service:
     build: ./apps/ai-extraction-service
     ports:
@@ -47,22 +72,55 @@ services:
       - EUREKA_SERVER_URL=http://service-discovery:8761/eureka/
       - GEMINI_API_KEY=${GEMINI_API_KEY}
 
-  # 5. Core Backend
+  # 7. Core Backend
   backend:
     build: ./apps/backend
     ports:
       - "8085:8085"
     depends_on:
-      - db
+      - postgres-backend
+      - rabbitmq
       - service-discovery
     environment:
-      - DB_URL=jdbc:postgresql://db:5432/event_tracker_db
+      - DB_URL=jdbc:postgresql://postgres-backend:5432/event_tracker_db
       - DB_USERNAME=postgres
       - DB_PASSWORD=${DB_PASSWORD:-postgres}
       - EUREKA_SERVER_URL=http://service-discovery:8761/eureka/
       - JWT_SECRET=${JWT_SECRET}
+      - RABBITMQ_HOST=rabbitmq
+      - RABBITMQ_AMQP_PORT=5672
+      - RABBITMQ_USERNAME=guest
+      - RABBITMQ_PASSWORD=guest
 
-  # 6. API Gateway (Main entry point on 8080)
+  # 8. Coding Service
+  coding-service:
+    build: ./apps/coding-service
+    ports:
+      - "8083:8083"
+    depends_on:
+      - postgres-backend
+      - service-discovery
+    environment:
+      - CODING_DB_URL=jdbc:postgresql://postgres-backend:5432/event_tracker_db
+      - DB_USERNAME=postgres
+      - DB_PASSWORD=${DB_PASSWORD:-postgres}
+      - EUREKA_SERVER_URL=http://service-discovery:8761/eureka/
+
+  # 9. Job Service
+  job-service:
+    build: ./apps/job-service
+    ports:
+      - "8084:8084"
+    depends_on:
+      - postgres-backend
+      - service-discovery
+    environment:
+      - JOB_DB_URL=jdbc:postgresql://postgres-backend:5432/event_tracker_db
+      - DB_USERNAME=postgres
+      - DB_PASSWORD=${DB_PASSWORD:-postgres}
+      - EUREKA_SERVER_URL=http://service-discovery:8761/eureka/
+
+  # 10. API Gateway (Main entry point on 8080)
   api-gateway:
     build: ./apps/api-gateway
     ports:
@@ -71,14 +129,21 @@ services:
       - service-discovery
     environment:
       - EUREKA_SERVER_URL=http://service-discovery:8761/eureka/
+      - JWT_SECRET=${JWT_SECRET}
 
-  # 7. React Web Frontend
+  # 9. React Web Frontend
   web:
-    build: ./apps/web
+    build:
+      context: ./apps/web
+      args:
+        - VITE_API_URL=${VITE_API_URL:-http://localhost:8080}
     ports:
       - "5173:5173"
     depends_on:
       - api-gateway
+    environment:
+      - VITE_API_URL=${VITE_API_URL:-http://localhost:8080}
 
 volumes:
-  pgdata:
+  pgdata_auth:
+  pgdata_backend:

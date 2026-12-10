@@ -23,8 +23,18 @@ import {
   Plus,
   RefreshCw,
   Award,
-  ListTodo
+  ListTodo,
+  Code2,
+  Compass,
+  BarChart3,
+  MoreHorizontal
 } from "lucide-react";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -45,9 +55,10 @@ import JobFitModal from "@/components/JobFitModal";
 import CommandPalette from "@/components/CommandPalette";
 import InstallAppDialog from "@/components/InstallAppDialog";
 import ThemeSelector from "@/components/ThemeSelector";
+import { getNetworkConnected, isNativeApp, subscribeNetworkChange } from "@/lib/capacitor";
 
 interface DashboardLayoutProps {
-  activeTab: "dashboard" | "kanban" | "placements" | "skills" | "routine" | "calendar" | "analytics" | "profile";
+  activeTab: "dashboard" | "kanban" | "placements" | "skills" | "routine" | "coding" | "jobs" | "calendar" | "analytics" | "profile";
   children: React.ReactNode;
 }
 
@@ -64,6 +75,8 @@ export default function DashboardLayout({ activeTab, children }: DashboardLayout
     if (typeof window !== "undefined") {
       setIsMac(navigator.platform.toUpperCase().indexOf("MAC") >= 0);
     }
+    void getNetworkConnected().then(setIsOnline);
+    return subscribeNetworkChange(setIsOnline);
   }, []);
 
   // Global modals state
@@ -71,6 +84,7 @@ export default function DashboardLayout({ activeTab, children }: DashboardLayout
   const [showAddPlacementModal, setShowAddPlacementModal] = useState(false);
   const [showJobFitModal, setShowJobFitModal] = useState(false);
   const [showCommandPalette, setShowCommandPalette] = useState(false);
+  const [showMobileMore, setShowMobileMore] = useState(false);
 
   // Global Keyboard Listener for ⌘K and Ctrl+K
   useEffect(() => {
@@ -229,17 +243,11 @@ export default function DashboardLayout({ activeTab, children }: DashboardLayout
     };
   }, [pullDistance, isRefreshing, queryClient]);
 
-  // Sync online/offline state
   useEffect(() => {
-    const handleOnline = () => setIsOnline(true);
-    const handleOffline = () => setIsOnline(false);
-    window.addEventListener("online", handleOnline);
-    window.addEventListener("offline", handleOffline);
-    return () => {
-      window.removeEventListener("online", handleOnline);
-      window.removeEventListener("offline", handleOffline);
-    };
-  }, []);
+    if (!loading && !user) {
+      setLocation("/login");
+    }
+  }, [loading, user, setLocation]);
 
   if (loading) {
     return (
@@ -249,31 +257,42 @@ export default function DashboardLayout({ activeTab, children }: DashboardLayout
     );
   }
 
-  if (!loading && !user) {
-    setLocation("/login");
+  if (!user) {
     return null;
   }
 
-  // Primary Desktop sidebar navigation structure (7 items)
+  // Primary Desktop sidebar navigation structure
   const desktopTabs = [
     { id: "dashboard", label: "Home", icon: LayoutDashboard, path: "/dashboard?view=dashboard" },
     { id: "kanban", label: "Applications", icon: Layers, path: "/dashboard?view=kanban" },
     { id: "placements", label: "Placements", icon: Briefcase, path: "/placements" },
     { id: "skills", label: "My Skills", icon: Award, path: "/dashboard?view=skills" },
     { id: "routine", label: "Daily Routine", icon: ListTodo, path: "/dashboard?view=routine" },
+    { id: "coding", label: "Coding", icon: Code2, path: "/dashboard?view=coding" },
+    { id: "jobs", label: "Job Feed", icon: Compass, path: "/dashboard?view=jobs" },
     { id: "calendar", label: "Calendar", icon: CalendarIcon, path: "/dashboard?view=calendar" },
+    { id: "analytics", label: "Insights", icon: BarChart3, path: "/dashboard?view=analytics" },
     { id: "profile", label: "Profile", icon: UserCircle, path: "/dashboard?view=profile" },
   ] as const;
 
-  // Primary Mobile bottom navigation structure (6 standalone items, Profile accessed via top-right avatar)
-  const mobileTabs = [
+  // Primary Mobile bottom navigation structure (4 primary tabs + More sheet for full parity)
+  const mobilePrimaryTabs = [
     { id: "dashboard", label: "Home", icon: LayoutDashboard, path: "/dashboard?view=dashboard" },
-    { id: "kanban", label: "Applications", icon: Layers, path: "/dashboard?view=kanban" },
-    { id: "placements", label: "Placements", icon: Briefcase, path: "/placements" },
-    { id: "skills", label: "Skills", icon: Award, path: "/dashboard?view=skills" },
+    { id: "kanban", label: "Apps", icon: Layers, path: "/dashboard?view=kanban" },
+    { id: "placements", label: "Jobs", icon: Briefcase, path: "/placements" },
     { id: "routine", label: "Routine", icon: ListTodo, path: "/dashboard?view=routine" },
-    { id: "calendar", label: "Calendar", icon: CalendarIcon, path: "/dashboard?view=calendar" },
   ] as const;
+
+  const mobileMoreDestinations = [
+    { id: "skills", label: "My Skills", icon: Award, path: "/dashboard?view=skills" },
+    { id: "coding", label: "Coding Tracker", icon: Code2, path: "/dashboard?view=coding" },
+    { id: "jobs", label: "Job Feed", icon: Compass, path: "/dashboard?view=jobs" },
+    { id: "calendar", label: "Calendar", icon: CalendarIcon, path: "/dashboard?view=calendar" },
+    { id: "analytics", label: "Insights", icon: BarChart3, path: "/dashboard?view=analytics" },
+    { id: "profile", label: "Profile & Settings", icon: UserCircle, path: "/dashboard?view=profile" },
+  ] as const;
+
+  const isMoreTabActive = mobileMoreDestinations.some((item) => item.id === activeTab);
 
   const handleTabClick = (path: string) => {
     navigateWithTransition(() => setLocation(path));
@@ -344,7 +363,7 @@ export default function DashboardLayout({ activeTab, children }: DashboardLayout
 
         {/* Install Prompts & Profile at Bottom */}
         <div className="p-4 border-t border-border space-y-3.5">
-          {!isInstalled && (
+          {!isInstalled && !isNativeApp() && (
             <button
               onClick={() => setShowInstallDialog(true)}
               className="w-full flex items-center gap-2 px-3.5 py-2 rounded-lg bg-primary/10 border border-primary/20 hover:bg-primary/15 hover:border-primary/35 text-[12px] font-medium text-primary transition-all text-left"
@@ -411,7 +430,7 @@ export default function DashboardLayout({ activeTab, children }: DashboardLayout
       </aside>
 
       {/* Mobile Top Header */}
-      <header className={cn("md:hidden sticky top-0 z-40 h-14 flex items-center justify-between px-4", themeTokens.navbarBg)}>
+      <header className={cn("md:hidden sticky top-0 z-40 min-h-14 pt-safe flex items-center justify-between px-4", themeTokens.navbarBg)}>
         <div className="flex items-center gap-2">
           <div className="w-6 h-6 rounded bg-primary flex items-center justify-center">
             <Terminal className="w-3.5 h-3.5 text-white" />
@@ -426,6 +445,14 @@ export default function DashboardLayout({ activeTab, children }: DashboardLayout
         </div>
 
 <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowCommandPalette(true)}
+            title="Quick Search"
+            className="p-1.5 rounded-lg border border-border text-text-muted hover:text-text-main bg-bg-elevated/40 cursor-pointer"
+          >
+            <Search className="w-4 h-4" />
+          </button>
           <ThemeSelector currentTheme={currentTheme} setTheme={setTheme} variant="button" />
           
           {/* Mobile Top-Right Avatar Button (Navigates directly to Profile) */}
@@ -443,7 +470,7 @@ export default function DashboardLayout({ activeTab, children }: DashboardLayout
             </Avatar>
           </button>
 
-          {!isInstalled && (
+          {!isInstalled && !isNativeApp() && (
             <button 
               onClick={() => setShowInstallDialog(true)}
               className="p-1.5 rounded-lg border border-border text-text-muted hover:text-text-main bg-bg-elevated/40 cursor-pointer"
@@ -497,10 +524,10 @@ export default function DashboardLayout({ activeTab, children }: DashboardLayout
 
         {/* Content Wrapper */}
         <main
-          className="flex-1 py-6 px-4 md:px-8"
+          className="flex-1 py-6 pb-28 md:pb-6 px-4 md:px-8"
           style={{ viewTransitionName: "main-content" } as React.CSSProperties}
         >
-          {isInstallable && showInstallBanner && (
+          {isInstallable && showInstallBanner && !isNativeApp() && (
             <div className="mb-6 bg-bg-card border border-primary/20 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 animate-in fade-in duration-300 shadow-sm">
               <div className="flex items-start sm:items-center gap-3">
                 <div className="w-9 h-9 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center shrink-0">
@@ -531,10 +558,10 @@ export default function DashboardLayout({ activeTab, children }: DashboardLayout
         </main>
       </div>
 
-      {/* Mobile Bottom Navigation (6 Primary Standalone Destinations) */}
-      <nav className={cn("md:hidden fixed bottom-4 left-3 right-3 z-50 backdrop-blur-lg border border-border/80 rounded-2xl shadow-xl px-1", themeTokens.navbarBg)}>
-        <div className="grid grid-cols-6 h-16">
-          {mobileTabs.map((tab) => {
+      {/* Mobile Bottom Navigation (4 Primary Tabs + More Sheet for full feature parity) */}
+      <nav className={cn("md:hidden fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-3 right-3 z-50 backdrop-blur-lg border border-border/80 rounded-2xl shadow-xl px-1", themeTokens.navbarBg)}>
+        <div className="grid grid-cols-5 h-16">
+          {mobilePrimaryTabs.map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
             return (
@@ -559,8 +586,83 @@ export default function DashboardLayout({ activeTab, children }: DashboardLayout
               </button>
             );
           })}
+          <button
+            type="button"
+            onClick={() => setShowMobileMore(true)}
+            className={cn(
+              "flex flex-col items-center justify-center gap-1 transition-all relative py-1 rounded-xl cursor-pointer min-w-0",
+              isMoreTabActive ? themeTokens.accentText : "text-text-muted hover:text-text-main"
+            )}
+          >
+            <div className={cn(
+              "p-1.5 rounded-xl transition-all duration-300",
+              isMoreTabActive ? "bg-primary/10 text-primary scale-110" : ""
+            )}>
+              <MoreHorizontal className="w-4.5 h-4.5 shrink-0" />
+            </div>
+            <span className="text-[9px] font-semibold tracking-tight uppercase leading-none mt-0.5 truncate max-w-full px-0.5">More</span>
+            {isMoreTabActive && (
+              <span className="absolute bottom-1 w-1 h-1 rounded-full bg-primary animate-pulse" />
+            )}
+          </button>
         </div>
       </nav>
+
+      {/* Mobile More Features Sheet */}
+      <Sheet open={showMobileMore} onOpenChange={setShowMobileMore}>
+        <SheetContent side="bottom" className="bg-bg-card border-border text-text-main rounded-t-2xl pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+          <SheetHeader className="pb-3 border-b border-border/60">
+            <SheetTitle className="text-sm font-semibold">All Career OS Features</SheetTitle>
+          </SheetHeader>
+          <div className="grid grid-cols-2 gap-2.5 pt-4">
+            {mobileMoreDestinations.map((dest) => {
+              const Icon = dest.icon;
+              const isActive = activeTab === dest.id;
+              return (
+                <button
+                  key={dest.id}
+                  type="button"
+                  onClick={() => {
+                    setShowMobileMore(false);
+                    handleTabClick(dest.path);
+                  }}
+                  className={cn(
+                    "flex items-center gap-2.5 p-3 rounded-xl border text-left text-xs font-semibold transition-all cursor-pointer",
+                    isActive
+                      ? "bg-primary/15 border-primary/40 text-primary"
+                      : "bg-bg-elevated/60 border-border text-text-main hover:bg-bg-elevated"
+                  )}
+                >
+                  <Icon className="w-4 h-4 shrink-0 text-primary" />
+                  <span className="truncate">{dest.label}</span>
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => {
+                setShowMobileMore(false);
+                setShowJobFitModal(true);
+              }}
+              className="flex items-center gap-2.5 p-3 rounded-xl border bg-primary/10 border-primary/30 text-left text-xs font-semibold text-primary cursor-pointer"
+            >
+              <Sparkles className="w-4 h-4 shrink-0" />
+              <span className="truncate">ATS Job Fit</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setShowMobileMore(false);
+                setShowCommandPalette(true);
+              }}
+              className="flex items-center gap-2.5 p-3 rounded-xl border bg-bg-elevated/60 border-border text-left text-xs font-semibold text-text-main cursor-pointer"
+            >
+              <Search className="w-4 h-4 shrink-0 text-primary" />
+              <span className="truncate">Quick Search</span>
+            </button>
+          </div>
+        </SheetContent>
+      </Sheet>
 
 
 

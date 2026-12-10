@@ -8,6 +8,9 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { authApi } from "@/lib/api/authApi";
 import { useAuth } from "@/hooks/useAuth";
 import { AUTH_BACKEND_URL } from "@/lib/restClient";
+import { localEngine } from "@/lib/localEngine";
+import { isNativeApp, openExternalUrl } from "@/lib/capacitor";
+import { tokenStorage } from "@/lib/tokenStorage";
 import { toast } from "sonner";
 import axios from "axios";
 
@@ -31,6 +34,21 @@ export default function LoginPage() {
       toast.error("Social login failed because the popup window could not connect back to the application. Please try again manually.");
     }
   }, [oauthError]);
+
+  useEffect(() => {
+    const handleNativeOAuth = async (e: Event) => {
+      const token = (e as CustomEvent<{ token?: string }>).detail?.token;
+      if (!token) return;
+      await tokenStorage.setTokenAsync(token);
+      setToken(token);
+      toast.success("OAuth Authentication Successful");
+      await queryClient.invalidateQueries({ queryKey: ["auth", "me"] });
+      setLocation(redirectPath);
+    };
+
+    window.addEventListener("careeros-oauth-success", handleNativeOAuth);
+    return () => window.removeEventListener("careeros-oauth-success", handleNativeOAuth);
+  }, [queryClient, redirectPath, setLocation, setToken]);
 
   const handleAuthWithRetry = async (authFn: () => Promise<any>) => {
     if (!isBackendReady) {
@@ -110,6 +128,14 @@ export default function LoginPage() {
 
   const handleOAuthLogin = (provider: "google" | "github") => {
     const url = `${AUTH_BACKEND_URL}/oauth2/authorization/${provider}`;
+
+    if (isNativeApp()) {
+      void openExternalUrl(url).catch(() => {
+        toast.error("Unable to open system browser for authentication.");
+      });
+      return;
+    }
+
     const width = 500;
     const height = 650;
     const left = window.screen.width / 2 - width / 2;
@@ -293,9 +319,25 @@ export default function LoginPage() {
               </button>
             </div>
             
+            {(isNativeApp() || import.meta.env.VITE_MOBILE_STANDALONE === "true") && (
+              <button
+                type="button"
+                onClick={async () => {
+                  const { token } = localEngine.enableLocalMode(email || undefined);
+                  setToken(token);
+                  toast.success("Entered Offline Local Mode on this device");
+                  await queryClient.invalidateQueries({ queryKey: ["auth", "me"] });
+                  setLocation(redirectPath);
+                }}
+                className="w-full py-2 px-3 rounded-lg bg-bg-elevated border border-border hover:bg-bg-elevated/80 transition-colors text-[11px] font-semibold text-text-main cursor-pointer"
+              >
+                Continue Offline on This Device (No Server Needed)
+              </button>
+            )}
+
             <button
               onClick={() => setIsSignUp(!isSignUp)}
-              className="text-[11px] font-semibold text-primary hover:text-primary-hover transition-all mt-3 cursor-pointer"
+              className="text-[11px] font-semibold text-primary hover:text-primary-hover transition-all mt-1 cursor-pointer"
             >
               {isSignUp ? "Already have an account? Sign In" : "New to Career OS? Create Account"}
             </button>

@@ -58,6 +58,14 @@
   }
   body {
     @apply bg-bg-main text-text-main font-sans antialiased text-[14px] leading-[1.6];
+    overscroll-behavior-y: contain;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .pt-safe {
+    padding-top: env(safe-area-inset-top);
+  }
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom);
   }
   h1, h2, h3, h4, h5, h6 {
     @apply font-bold tracking-tight text-text-main leading-tight mb-2;

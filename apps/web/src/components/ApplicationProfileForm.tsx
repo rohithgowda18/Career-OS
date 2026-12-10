@@ -24,6 +24,7 @@ import {
   Award
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { isNativeApp } from "@/lib/capacitor";
 
 export default function ApplicationProfileForm() {
   const { currentTheme, setTheme } = useTheme();
@@ -326,7 +327,8 @@ export default function ApplicationProfileForm() {
               </Button>
             </div>
 
-            {/* Bookmarklet Tool Block */}
+            {/* Bookmarklet Tool Block (Web Desktop) */}
+            {!isNativeApp() && (
             <div className="pt-6 border-t border-border">
               <h4 className="text-xs font-semibold uppercase tracking-wider text-text-dim mb-3">Utility Tools</h4>
               <div className="p-4.5 rounded-lg bg-bg-elevated/20 border border-border flex flex-col md:flex-row items-center gap-5">
@@ -345,6 +347,7 @@ export default function ApplicationProfileForm() {
                 </a>
               </div>
             </div>
+            )}
 
             {/* Account Actions Block */}
             <div className="pt-6 border-t border-border">

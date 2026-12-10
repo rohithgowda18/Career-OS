@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS user_profiles (
 -- APPLICATIONS (Core feature)
 CREATE TABLE IF NOT EXISTS applications (
     id BIGSERIAL PRIMARY KEY,
-    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    user_id BIGINT NOT NULL,
     event_name VARCHAR(255) NOT NULL,
     event_type VARCHAR(50) NOT NULL,
     status VARCHAR(50) NOT NULL,
@@ -46,7 +46,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS unique_user_event_url ON applications (user_id
 -- PLACEMENTS (Core feature)
 CREATE TABLE IF NOT EXISTS placements (
     id BIGSERIAL PRIMARY KEY,
-    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    user_id BIGINT NOT NULL,
     company_name VARCHAR(255) NOT NULL,
     role VARCHAR(255) NOT NULL,
     location VARCHAR(255),
@@ -73,7 +73,7 @@ ALTER TABLE user_profiles ADD COLUMN IF NOT EXISTS weekly_digest BOOLEAN DEFAULT
 -- SKILLS (New feature)
 CREATE TABLE IF NOT EXISTS skills (
     id BIGSERIAL PRIMARY KEY,
-    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    user_id BIGINT NOT NULL,
     name VARCHAR(255) NOT NULL,
     category VARCHAR(50) NOT NULL,
     level VARCHAR(50) NOT NULL,
@@ -91,7 +91,7 @@ DROP TABLE IF EXISTS resumes CASCADE;
 -- ROUTINE TASKS (New feature)
 CREATE TABLE IF NOT EXISTS routine_tasks (
     id BIGSERIAL PRIMARY KEY,
-    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    user_id BIGINT NOT NULL,
     title VARCHAR(255) NOT NULL,
     display_order INT NOT NULL DEFAULT 0,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,

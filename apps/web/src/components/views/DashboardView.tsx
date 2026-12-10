@@ -24,10 +24,10 @@ import {
   CheckSquare,
   ListTodo
 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, formatSafeDate, parseSafeDate } from "@/lib/utils";
 import { navigateWithTransition } from "@/lib/viewTransition";
 import { useLocation } from "wouter";
-import { format, isToday, isWithinInterval, addDays } from "date-fns";
+import { format } from "date-fns";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { toast } from "sonner";
 import EmptyState from "@/components/ui/EmptyState";
@@ -44,6 +44,43 @@ interface DashboardData {
   upcomingDeadlinesCount: number;
   awaitingFeedback: Application[];
   recentActivity: Application[];
+}
+
+const EMPTY_DASHBOARD: DashboardData = {
+  totalApplications: 0,
+  deadlinesToday: [],
+  deadlinesTodayCount: 0,
+  interviewsThisWeek: 0,
+  awaitingResponses: 0,
+  offersAwaitingDecision: 0,
+  upcomingDeadlines: [],
+  upcomingDeadlinesCount: 0,
+  awaitingFeedback: [],
+  recentActivity: [],
+};
+
+function normalizeDashboardData(raw: unknown): DashboardData {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return EMPTY_DASHBOARD;
+  }
+  const data = raw as Partial<DashboardData>;
+  const deadlinesToday = Array.isArray(data.deadlinesToday) ? data.deadlinesToday : [];
+  const upcomingDeadlines = Array.isArray(data.upcomingDeadlines) ? data.upcomingDeadlines : [];
+  const awaitingFeedback = Array.isArray(data.awaitingFeedback) ? data.awaitingFeedback : [];
+  const recentActivity = Array.isArray(data.recentActivity) ? data.recentActivity : [];
+
+  return {
+    totalApplications: Number(data.totalApplications) || 0,
+    deadlinesToday,
+    deadlinesTodayCount: Number(data.deadlinesTodayCount ?? deadlinesToday.length) || 0,
+    interviewsThisWeek: Number(data.interviewsThisWeek) || 0,
+    awaitingResponses: Number(data.awaitingResponses) || 0,
+    offersAwaitingDecision: Number(data.offersAwaitingDecision) || 0,
+    upcomingDeadlines,
+    upcomingDeadlinesCount: Number(data.upcomingDeadlinesCount ?? upcomingDeadlines.length) || 0,
+    awaitingFeedback,
+    recentActivity,
+  };
 }
 
 export default function DashboardView() {
@@ -72,7 +109,7 @@ export default function DashboardView() {
     enabled: !!user,
   });
 
-  const routines = routinesQuery.data || [];
+  const routines = Array.isArray(routinesQuery.data) ? routinesQuery.data : [];
   const completedTasksCount = routines.filter((t) => t.completed).length;
   const totalTasksCount = routines.length;
   const completionPercentage = totalTasksCount > 0 ? Math.round((completedTasksCount / totalTasksCount) * 100) : 0;
@@ -116,33 +153,28 @@ export default function DashboardView() {
       }
       return data;
     },
+    enabled: !!user,
   });
 
   const isLoading = dashboardQuery.isLoading;
 
-  const dashboardData = dashboardQuery.data as DashboardData || {
-    totalApplications: 0,
-    deadlinesToday: [],
-    deadlinesTodayCount: 0,
-    interviewsThisWeek: 0,
-    awaitingResponses: 0,
-    offersAwaitingDecision: 0,
-    upcomingDeadlines: [],
-    upcomingDeadlinesCount: 0,
-    awaitingFeedback: [],
-    recentActivity: [],
-  };
+  const dashboardData = useMemo(
+    () => normalizeDashboardData(dashboardQuery.data),
+    [dashboardQuery.data]
+  );
 
   // Combine upcoming deadlines (next 7 days, excluding today)
   const upcomingDeadlinesList = useMemo(() => {
     const items: { id: string; name: string; label: string; date: Date; status: string }[] = [];
-    (dashboardData.upcomingDeadlines || []).forEach((app: Application) => {
+    dashboardData.upcomingDeadlines.forEach((app: Application) => {
+      const parsedDate = parseSafeDate(app?.deadline);
+      if (!parsedDate) return;
       items.push({
         id: `upcoming-app-${app.id}`,
-        name: app.eventName,
-        label: app.eventType,
-        date: new Date(app.deadline!),
-        status: app.status,
+        name: app.eventName || "Untitled Event",
+        label: app.eventType || "Other",
+        date: parsedDate,
+        status: app.status || "Applied",
       });
     });
     return items;
@@ -193,6 +225,25 @@ export default function DashboardView() {
             </div>
           </div>
         </div>
+      </div>
+    );
+  }
+
+  if (dashboardQuery.isError && !dashboardQuery.data) {
+    return (
+      <div className="max-w-xl mx-auto py-16 px-4 text-center space-y-4">
+        <div className="w-12 h-12 rounded-xl bg-danger/10 border border-danger/20 flex items-center justify-center mx-auto">
+          <AlertCircle className="w-6 h-6 text-danger" />
+        </div>
+        <div className="space-y-1">
+          <h3 className="text-base font-semibold text-text-main">Unable to load dashboard</h3>
+          <p className="text-xs text-text-muted">
+            {(dashboardQuery.error as any)?.message || "Please check your internet connection and try again."}
+          </p>
+        </div>
+        <Button onClick={() => dashboardQuery.refetch()} variant="outline" size="sm" className="text-xs">
+          Retry
+        </Button>
       </div>
     );
   }
@@ -290,7 +341,7 @@ export default function DashboardView() {
                 {dashboardData.deadlinesTodayCount > 0 ? `${dashboardData.deadlinesTodayCount} application${dashboardData.deadlinesTodayCount > 1 ? 's' : ''} closing` : "No deadlines today"}
               </p>
               <p className="text-[11px] text-text-dim line-clamp-1">
-                {dashboardData.deadlinesTodayCount > 0 ? dashboardData.deadlinesToday.map((a: any) => a.eventName).join(", ") : "You're all caught up."}
+                {dashboardData.deadlinesToday.length > 0 ? dashboardData.deadlinesToday.map((a: any) => a.eventName).join(", ") : "You're all caught up."}
               </p>
             </div>
             <Button
@@ -421,7 +472,7 @@ export default function DashboardView() {
                         {app.status === "UnderReview" ? "In Review" : app.status}
                       </span>
                       <span className="text-[10px] text-text-dim font-medium">
-                        {app.deadline ? format(new Date(app.deadline), "MM/dd") : "No date"}
+                        {formatSafeDate(app.deadline, "MM/dd", "No date")}
                       </span>
                     </div>
                   </div>
@@ -467,7 +518,7 @@ export default function DashboardView() {
               <div className="py-5 text-center border border-dashed border-border/60 rounded-lg bg-bg-main/20 flex flex-col items-center justify-center">
                 <p className="text-[11px] text-text-dim font-medium">No routine tasks defined.</p>
                 <button
-                  onClick={() => window.history.pushState(null, "", "/dashboard?view=routine")}
+                  onClick={() => goTo("/dashboard?view=routine")}
                   className="text-[10px] font-bold text-primary hover:underline mt-1 cursor-pointer"
                 >
                   Create your daily routine
@@ -516,7 +567,26 @@ export default function DashboardView() {
                       MONDAY: "M", TUESDAY: "T", WEDNESDAY: "W", THURSDAY: "T", FRIDAY: "F", SATURDAY: "S", SUNDAY: "S"
                     };
                     const pct = reportsQuery.data.weeklyCompletion?.[day] ?? 0;
-                    return (
+                    if (dashboardQuery.isError && !dashboardQuery.data) {
+    return (
+      <div className="max-w-xl mx-auto py-16 px-4 text-center space-y-4">
+        <div className="w-12 h-12 rounded-xl bg-danger/10 border border-danger/20 flex items-center justify-center mx-auto">
+          <AlertCircle className="w-6 h-6 text-danger" />
+        </div>
+        <div className="space-y-1">
+          <h3 className="text-base font-semibold text-text-main">Unable to load dashboard</h3>
+          <p className="text-xs text-text-muted">
+            {(dashboardQuery.error as any)?.message || "Please check your internet connection and try again."}
+          </p>
+        </div>
+        <Button onClick={() => dashboardQuery.refetch()} variant="outline" size="sm" className="text-xs">
+          Retry
+        </Button>
+      </div>
+    );
+  }
+
+  return (
                       <div key={day} className="flex flex-col items-center gap-1">
                         <div className="w-full h-8 bg-bg-main border border-border/60 rounded flex flex-col justify-end overflow-hidden">
                           <div
@@ -575,7 +645,7 @@ export default function DashboardView() {
                     <p className="font-semibold text-text-main truncate">{act.eventName}</p>
                     <div className="flex items-center justify-between text-[10px] text-text-dim">
                       <span>Updated to {act.status === "UnderReview" ? "In Review" : act.status}</span>
-                      <span>{format(new Date(act.updatedAt || act.createdAt || new Date()), "MMM dd")}</span>
+                      <span>{formatSafeDate(act.updatedAt || act.createdAt, "MMM dd", format(new Date(), "MMM dd"))}</span>
                     </div>
                   </div>
                 ))}

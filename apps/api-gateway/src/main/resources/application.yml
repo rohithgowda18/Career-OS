@@ -2,6 +2,8 @@ server:
   port: ${PORT:8080}
 
 spring:
+  config:
+    import: optional:file:.env[.properties], optional:file:../../.env[.properties]
   application:
     name: api-gateway
 
@@ -18,6 +20,9 @@ spring:
             allowedOrigins:
               - "http://localhost:5173"
               - "http://localhost:3000"
+              - "http://localhost"
+              - "https://localhost"
+              - "capacitor://localhost"
               - "https://career-os.rohith.app"
             allowedMethods:
               - GET
@@ -52,7 +57,25 @@ spring:
             connect-timeout: 5000
             response-timeout: 60000
 
-        # 3. Core Career Backend Service Routes (Port 8085 via Eureka: career-os)
+        # 3. Coding Service Routes (Eureka: coding-service)
+        - id: coding-service-api
+          uri: lb://coding-service
+          predicates:
+            - Path=/api/coding/**
+          metadata:
+            connect-timeout: 5000
+            response-timeout: 30000
+
+        # 4. Job Service Routes (Eureka: job-service)
+        - id: job-service-api
+          uri: lb://job-service
+          predicates:
+            - Path=/api/jobs/**
+          metadata:
+            connect-timeout: 5000
+            response-timeout: 30000
+
+        # 5. Core Career Backend Service Routes (Port 8085 via Eureka: career-os)
         - id: core-backend-service
           uri: lb://career-os
           predicates:
@@ -82,6 +105,9 @@ management:
         allowed-origins:
           - "http://localhost:5173"
           - "http://localhost:3000"
+          - "http://localhost"
+          - "https://localhost"
+          - "capacitor://localhost"
           - "https://career-os.rohith.app"
         allowed-methods:
           - GET
@@ -91,3 +117,7 @@ management:
   endpoint:
     health:
       show-details: always
+
+app:
+  jwt:
+    secret: ${APP_JWT_SECRET:${JWT_SECRET:your-64-character-minimum-super-secret-key-for-career-os-hs512-tokens!!}}

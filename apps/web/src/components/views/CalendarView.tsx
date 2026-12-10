@@ -13,7 +13,7 @@ import { useQuery } from "@tanstack/react-query";
 import { applicationsApi } from "@/lib/api/applicationsApi";
 import { placementsApi } from "@/lib/api/placementsApi";
 import { toast } from "sonner";
-import { cn } from "@/lib/utils";
+import { cn, parseSafeDate } from "@/lib/utils";
 import { format, isToday, startOfMonth, endOfMonth, addMonths, subMonths } from "date-fns";
 import EmptyState from "@/components/ui/EmptyState";
 import { CalendarSkeleton } from "@/components/ui/ViewSkeletons";
@@ -92,7 +92,7 @@ export default function CalendarView() {
       }),
   });
   const applicationsData = applicationsQuery.data || { content: [] };
-  const applications = applicationsData.content as Application[] || [];
+  const applications = Array.isArray(applicationsData.content) ? (applicationsData.content as Application[]) : [];
 
   const placementsQuery = useQuery({
     queryKey: ["placements", "calendar", dateRange.startDate, dateRange.endDate],
@@ -106,34 +106,38 @@ export default function CalendarView() {
       }),
   });
   const placementsData = placementsQuery.data || { content: [] };
-  const placements = placementsData.content as Placement[] || [];
+  const placements = Array.isArray(placementsData.content) ? (placementsData.content as Placement[]) : [];
 
   const events = useMemo(() => {
-    const appEvents = applications
-      .filter((app: Application) => app.deadline)
-      .map((app: Application) => ({
+    const appEvents = applications.flatMap((app: Application) => {
+      const parsed = parseSafeDate(app.deadline);
+      if (!parsed) return [];
+      return [{
         id: `app-${app.id}`,
-        eventName: app.eventName,
-        status: app.status,
-        deadline: new Date(app.deadline!),
-      }));
+        eventName: app.eventName || "Untitled Event",
+        status: app.status || "Applied",
+        deadline: parsed,
+      }];
+    });
 
     const placementEvents = placements.flatMap((p: Placement) => {
       const items: CalendarEvent[] = [];
-      if (p.assessmentDate) {
+      const assessmentDt = parseSafeDate(p.assessmentDate);
+      if (assessmentDt) {
         items.push({
           id: `place-as-${p.id}`,
           eventName: `${p.companyName} - Assessment`,
           status: "PlacementAssessment",
-          deadline: new Date(p.assessmentDate),
+          deadline: assessmentDt,
         });
       }
-      if (p.interviewDate) {
+      const interviewDt = parseSafeDate(p.interviewDate);
+      if (interviewDt) {
         items.push({
           id: `place-it-${p.id}`,
           eventName: `${p.companyName} - Interview`,
           status: "PlacementInterview",
-          deadline: new Date(p.interviewDate),
+          deadline: interviewDt,
         });
       }
       return items;

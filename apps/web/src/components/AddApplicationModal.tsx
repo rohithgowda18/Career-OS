@@ -27,7 +27,7 @@ import { applicationsApi } from "@/lib/api/applicationsApi";
 import { toast } from "sonner";
 import { Loader2, Calendar as CalendarIcon, Sparkles, Clipboard } from "lucide-react";
 import { format } from "date-fns";
-import { cn, formatDateForBackend } from "@/lib/utils";
+import { cn, formatDateForBackend, parseSafeDate } from "@/lib/utils";
 
 interface AddApplicationModalProps {
   open: boolean;
@@ -46,7 +46,7 @@ export default function AddApplicationModal({
     eventName: initialData?.eventName || "",
     eventType: initialData?.eventType || "Hackathon",
     status: initialData?.status || "Interested",
-    deadline: initialData?.deadline ? new Date(initialData.deadline) : undefined,
+    deadline: parseSafeDate(initialData?.deadline) ?? undefined,
     notes: initialData?.notes || "",
     url: initialData?.url || "",
   });
@@ -87,7 +87,7 @@ export default function AddApplicationModal({
         eventName: extracted.eventName || "",
         eventType: extracted.eventType || "Hackathon",
         status: extracted.status || "Interested",
-        deadline: extracted.deadline ? new Date(extracted.deadline) : undefined,
+        deadline: parseSafeDate(extracted.deadline) ?? undefined,
         notes: extracted.notes || "",
         url: extracted.url || "",
       });

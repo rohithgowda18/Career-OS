@@ -25,7 +25,7 @@ import { applicationsApi } from "@/lib/api/applicationsApi";
 import { toast } from "sonner";
 import { useState } from "react";
 import AddApplicationModal from "./AddApplicationModal";
-import { cn } from "@/lib/utils";
+import { cn, parseSafeDate } from "@/lib/utils";
 import { format } from "date-fns";
 
 interface ApplicationCardProps {
@@ -71,9 +71,7 @@ export default function ApplicationCard({ application, inlineOnly = false }: App
     updateMutation.mutate({ ...application, status: newStatus as any });
   };
 
-  const deadlineDate = application.deadline
-    ? new Date(application.deadline)
-    : null;
+  const deadlineDate = parseSafeDate(application.deadline);
   const isUrgent =
     deadlineDate &&
     deadlineDate.getTime() - Date.now() < 3 * 24 * 60 * 60 * 1000;
