@@ -1,14 +1,46 @@
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import { App as CapApp } from '@capacitor/app';
 import { Network } from '@capacitor/network';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { Browser } from '@capacitor/browser';
+import { LocalNotifications } from '@capacitor/local-notifications';
+
+export interface SharedPayload {
+  text: string;
+  subject?: string;
+}
+
+interface ShareReceiverPlugin {
+  consumePendingShare(): Promise<SharedPayload>;
+  addListener(
+    eventName: 'shareReceived',
+    listenerFunc: (data: SharedPayload) => void
+  ): Promise<PluginListenerHandle>;
+}
+
+const ShareReceiver = registerPlugin<ShareReceiverPlugin>('ShareReceiver');
+
+let pendingSharePayload: SharedPayload | null = null;
 
 export const isNativeAndroid = (): boolean =>
   Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
 
 export const isNativeApp = (): boolean => Capacitor.isNativePlatform();
+
+export function getPendingShare(): SharedPayload | null {
+  return pendingSharePayload;
+}
+
+export function clearPendingShare(): void {
+  pendingSharePayload = null;
+}
+
+function dispatchSharePayload(payload: SharedPayload) {
+  if (!payload?.text?.trim()) return;
+  pendingSharePayload = payload;
+  window.dispatchEvent(new CustomEvent('careeros-share-received', { detail: payload }));
+}
 
 let lifecycleInitialized = false;
 
@@ -72,12 +104,80 @@ export async function initCapacitorApp(options?: {
     }
   });
 
+  let shareHandle: PluginListenerHandle | null = null;
+  try {
+    shareHandle = await ShareReceiver.addListener('shareReceived', (payload) => {
+      dispatchSharePayload(payload);
+    });
+    const initialShare = await ShareReceiver.consumePendingShare();
+    if (initialShare?.text?.trim()) {
+      dispatchSharePayload(initialShare);
+    }
+  } catch {
+    // ShareReceiver plugin unavailable on non-Android platforms
+  }
+
   return () => {
     void backHandle.remove();
     void stateHandle.remove();
     void urlHandle.remove();
+    if (shareHandle) void shareHandle.remove();
     lifecycleInitialized = false;
   };
+}
+
+export async function scheduleDeadlineReminders(params: {
+  seedId: number;
+  title: string;
+  targetDate: Date | null | undefined;
+}): Promise<number> {
+  if (!Capacitor.isNativePlatform() || !params.targetDate || isNaN(params.targetDate.getTime())) {
+    return 0;
+  }
+
+  try {
+    const perm = await LocalNotifications.checkPermissions();
+    if (perm.display !== 'granted') {
+      const req = await LocalNotifications.requestPermissions();
+      if (req.display !== 'granted') return 0;
+    }
+
+    const now = Date.now();
+    const targetMs = params.targetDate.getTime();
+    const notifications: Array<{
+      id: number;
+      title: string;
+      body: string;
+      schedule: { at: Date; allowWhileIdle: boolean };
+    }> = [];
+
+    const twentyFourHoursBefore = targetMs - 24 * 60 * 60 * 1000;
+    if (twentyFourHoursBefore > now + 60 * 1000) {
+      notifications.push({
+        id: Math.abs(params.seedId * 10 + 1) % 2147483647,
+        title: `Deadline Tomorrow: ${params.title}`,
+        body: '24 hours remaining. Review your prep checklist in Career OS.',
+        schedule: { at: new Date(twentyFourHoursBefore), allowWhileIdle: true },
+      });
+    }
+
+    const threeHoursBefore = targetMs - 3 * 60 * 60 * 1000;
+    if (threeHoursBefore > now + 60 * 1000) {
+      notifications.push({
+        id: Math.abs(params.seedId * 10 + 2) % 2147483647,
+        title: `3 Hours Left: ${params.title}`,
+        body: 'Closing soon! Tap to open Career OS and submit/prepare.',
+        schedule: { at: new Date(threeHoursBefore), allowWhileIdle: true },
+      });
+    }
+
+    if (notifications.length > 0) {
+      await LocalNotifications.schedule({ notifications });
+    }
+    return notifications.length;
+  } catch {
+    return 0;
+  }
 }
 
 export async function getNetworkConnected(): Promise<boolean> {

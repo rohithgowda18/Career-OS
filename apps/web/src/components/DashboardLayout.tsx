@@ -55,7 +55,8 @@ import JobFitModal from "@/components/JobFitModal";
 import CommandPalette from "@/components/CommandPalette";
 import InstallAppDialog from "@/components/InstallAppDialog";
 import ThemeSelector from "@/components/ThemeSelector";
-import { getNetworkConnected, isNativeApp, subscribeNetworkChange } from "@/lib/capacitor";
+import ShareCaptureModal from "@/components/ShareCaptureModal";
+import { clearPendingShare, getNetworkConnected, getPendingShare, isNativeApp, subscribeNetworkChange, type SharedPayload } from "@/lib/capacitor";
 
 interface DashboardLayoutProps {
   activeTab: "dashboard" | "kanban" | "placements" | "skills" | "routine" | "coding" | "jobs" | "calendar" | "analytics" | "profile";
@@ -85,6 +86,25 @@ export default function DashboardLayout({ activeTab, children }: DashboardLayout
   const [showJobFitModal, setShowJobFitModal] = useState(false);
   const [showCommandPalette, setShowCommandPalette] = useState(false);
   const [showMobileMore, setShowMobileMore] = useState(false);
+  const [showShareCapture, setShowShareCapture] = useState(false);
+  const [sharedText, setSharedText] = useState("");
+
+  useEffect(() => {
+    const consumeShare = (payload: SharedPayload | null) => {
+      if (!payload?.text?.trim()) return;
+      setSharedText(payload.text);
+      setShowShareCapture(true);
+      clearPendingShare();
+    };
+
+    consumeShare(getPendingShare());
+
+    const handleShareEvent = (e: Event) => {
+      consumeShare((e as CustomEvent<SharedPayload>).detail);
+    };
+    window.addEventListener("careeros-share-received", handleShareEvent);
+    return () => window.removeEventListener("careeros-share-received", handleShareEvent);
+  }, []);
 
   // Global Keyboard Listener for ⌘K and Ctrl+K
   useEffect(() => {
@@ -510,7 +530,16 @@ export default function DashboardLayout({ activeTab, children }: DashboardLayout
                   <Plus className="w-4 h-4 mr-1" /> Add
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-44 bg-bg-card border-border text-text-main mt-1">
+              <DropdownMenuContent align="end" className="w-48 bg-bg-card border-border text-text-main mt-1">
+                <DropdownMenuItem
+                  onClick={() => {
+                    setSharedText("");
+                    setShowShareCapture(true);
+                  }}
+                  className="cursor-pointer hover:bg-bg-elevated px-2.5 py-1.5 text-xs font-semibold text-primary"
+                >
+                  Smart Capture (AI)
+                </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => setShowAddAppModal(true)} className="cursor-pointer hover:bg-bg-elevated px-2.5 py-1.5 text-xs font-medium">
                   Add Application
                 </DropdownMenuItem>
@@ -642,11 +671,23 @@ export default function DashboardLayout({ activeTab, children }: DashboardLayout
               type="button"
               onClick={() => {
                 setShowMobileMore(false);
-                setShowJobFitModal(true);
+                setSharedText("");
+                setShowShareCapture(true);
               }}
               className="flex items-center gap-2.5 p-3 rounded-xl border bg-primary/10 border-primary/30 text-left text-xs font-semibold text-primary cursor-pointer"
             >
               <Sparkles className="w-4 h-4 shrink-0" />
+              <span className="truncate">Smart Capture</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setShowMobileMore(false);
+                setShowJobFitModal(true);
+              }}
+              className="flex items-center gap-2.5 p-3 rounded-xl border bg-bg-elevated/60 border-border text-left text-xs font-semibold text-text-main cursor-pointer"
+            >
+              <Sparkles className="w-4 h-4 shrink-0 text-primary" />
               <span className="truncate">ATS Job Fit</span>
             </button>
             <button
@@ -691,7 +732,16 @@ export default function DashboardLayout({ activeTab, children }: DashboardLayout
               <Plus className="w-6 h-6 text-white" />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" side="top" className="w-44 bg-bg-card border-border text-text-main mb-2">
+          <DropdownMenuContent align="end" side="top" className="w-48 bg-bg-card border-border text-text-main mb-2">
+            <DropdownMenuItem
+              onClick={() => {
+                setSharedText("");
+                setShowShareCapture(true);
+              }}
+              className="cursor-pointer hover:bg-bg-elevated px-2.5 py-2 text-xs font-semibold text-primary"
+            >
+              Smart Capture (AI)
+            </DropdownMenuItem>
             <DropdownMenuItem onClick={() => setShowAddAppModal(true)} className="cursor-pointer hover:bg-bg-elevated px-2.5 py-2 text-xs font-medium">
               Add Application
             </DropdownMenuItem>
@@ -705,6 +755,14 @@ export default function DashboardLayout({ activeTab, children }: DashboardLayout
       {/* Global Add Modals */}
       <AddApplicationModal open={showAddAppModal} onOpenChange={setShowAddAppModal} />
       <AddPlacementModal open={showAddPlacementModal} onOpenChange={setShowAddPlacementModal} />
+      <ShareCaptureModal
+        open={showShareCapture}
+        onOpenChange={(isOpen) => {
+          setShowShareCapture(isOpen);
+          if (!isOpen) setSharedText("");
+        }}
+        initialText={sharedText}
+      />
       
       </div> {/* Close the flex-1 div wrapper */}
     </div>
